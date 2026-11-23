@@ -1,0 +1,31 @@
+node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+**/*.env
+
+# SQLite databases
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Backups
+backups/
+*.bak
+*.backup*
+*.before-*
+
+# Logs and coverage
+coverage/
+*.log
+
+# Local-only files
+learnioapiai.txt
+git-secret-scan.js
+fix-symbols.js
+
+# Old root-level demo page
+/index.html

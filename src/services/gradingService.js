@@ -1,0 +1,151 @@
+const { isDeepStrictEqual } = require('node:util');
+
+const db = require('../database');
+const { runPythonBatch } = require('./pythonRunner');
+
+async function gradeSubmission(exercise, sourceCode) {
+    const testCases = db.prepare(`
+        SELECT id, input_json, expected_json, is_hidden, position
+        FROM exercise_test_cases
+        WHERE exercise_id = ?
+        ORDER BY position ASC, id ASC
+    `).all(exercise.id);
+
+    if (!testCases.length) {
+        throw new Error('This exercise has no test cases configured.');
+    }
+
+    const normalizedCases = testCases.map(testCase => ({
+        args: JSON.parse(testCase.input_json),
+        expected: JSON.parse(testCase.expected_json),
+        isHidden: Boolean(testCase.is_hidden),
+        position: Number(testCase.position)
+    }));
+
+    const batch = await runPythonBatch({
+        code: sourceCode,
+        functionName: exercise.function_name,
+        testCases: normalizedCases.map(testCase => ({
+            args: testCase.args
+        })),
+        timeLimitMs: exercise.time_limit_ms,
+        memoryLimitMb: exercise.memory_limit_mb
+    });
+
+    if (!batch.success) {
+        if (batch.timedOut) {
+            return {
+                status: 'timeout',
+                passed: 0,
+                total: testCases.length,
+                publicResults: testCases
+                    .filter(testCase => !testCase.is_hidden)
+                    .map(testCase => ({
+                        position: Number(testCase.position),
+                        passed: false,
+                        message: 'Sandbox execution exceeded its maximum allowed time.'
+                    })),
+                hiddenPassed: 0,
+                hiddenTotal: testCases.filter(
+                    testCase => Boolean(testCase.is_hidden)
+                ).length,
+                executionMs: batch.executionMs,
+                stdout: '',
+                stderr: ''
+            };
+        }
+
+        throw new Error(batch.stderr || 'Python sandbox execution failed.');
+    }
+
+    let passed = 0;
+    let hiddenPassed = 0;
+    let hiddenTotal = 0;
+
+    let hasTimeout = false;
+    let hasRuntimeError = false;
+    let hasMismatch = false;
+
+    const publicResults = [];
+    const publicOutput = [];
+    const publicErrors = [];
+
+    for (let index = 0; index < testCases.length; index++) {
+        const testCase = testCases[index];
+        const result = batch.results[index];
+        const isHidden = Boolean(testCase.is_hidden);
+
+        if (isHidden) {
+            hiddenTotal++;
+        }
+
+        let testPassed = false;
+        let message = 'Output does not match the expected result.';
+
+        if (result.timedOut) {
+            hasTimeout = true;
+            message = 'Execution time limit exceeded.';
+        } else if (!result.success) {
+            hasRuntimeError = true;
+            message = 'Your code produced a runtime error.';
+
+            if (!isHidden && result.stderr) {
+                publicErrors.push(String(result.stderr).slice(0, 2000));
+            }
+        } else if (
+            isDeepStrictEqual(
+                result.result,
+                JSON.parse(testCase.expected_json)
+            )
+        ) {
+            testPassed = true;
+            message = 'Test passed.';
+        } else {
+            hasMismatch = true;
+        }
+
+        if (testPassed) {
+            passed++;
+
+            if (isHidden) {
+                hiddenPassed++;
+            }
+        }
+
+        if (!isHidden) {
+            publicResults.push({
+                position: Number(testCase.position),
+                passed: testPassed,
+                message
+            });
+
+            if (result.stdout) {
+                publicOutput.push(String(result.stdout).slice(0, 2000));
+            }
+        }
+    }
+
+    let status = 'passed';
+
+    if (hasTimeout) {
+        status = 'timeout';
+    } else if (hasRuntimeError) {
+        status = 'error';
+    } else if (hasMismatch) {
+        status = 'failed';
+    }
+
+    return {
+        status,
+        passed,
+        total: testCases.length,
+        publicResults,
+        hiddenPassed,
+        hiddenTotal,
+        executionMs: batch.executionMs,
+        stdout: publicOutput.join('\n').slice(0, 10000),
+        stderr: publicErrors.join('\n').slice(0, 5000)
+    };
+}
+
+module.exports = { gradeSubmission };
