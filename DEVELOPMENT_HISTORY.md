@@ -150,3 +150,70 @@ The first actual Git commit records the project state available at that time. Ea
 ## Current Development Direction
 
 Continue improving the student coding evaluation system, exercise workflow, dashboard accuracy, and AI-powered learning experience.
+
+---
+
+## Backup Evidence Index
+
+The following surviving files provide evidence for the reconstructed milestones. Backup filenames are used to identify the intended development stage. Filesystem modification times may differ from the timestamps embedded in filenames.
+
+### November 17 — Initial UI and Authentication
+- `public/index.html.backup_20261117_153335`
+- `backups/server.before-events-20261117-154319.js`
+- `backups/index.root.before-events-20261117-154319.html`
+- `backups/index.public.before-events-20261117-154319.html`
+- `public/index.html.before-auth-screen-fix-20261117-160736`
+- `public/index.html.before-auth-screen-fix-20261117-172319`
+
+### November 19 — Database and Backend APIs
+- `src/database/index.js.backup-20261119-133337`
+- `backups/server.js.before-exercise-api-20261119-140709`
+- `backups/server.js.before-exercise-api-20261119-141350`
+- `backups/index.before-python-api-20261119-142534.html`
+
+### November 19 — Python Execution and Grading
+- `backups/pythonRunner.before-timeout-fix.20261119-135626.js`
+- `backups/pythonRunner.before-timer-fix-20261119-145204.js`
+- `backups/pythonRunner.before-batch-20261119-150541.js`
+- `backups/gradingService.before-batch-20261119-150541.js`
+
+These snapshots document the evolution of execution timeout handling, batch test execution, and grading-related services.
+
+### November 21 — Exercise Attempts and Dashboard
+- `backups/exerciseController.before-attempt-limit-20261121-121146.js`
+- `backups/index.before-attempt-limit-ui-20261121-123640.html`
+- `backups/pythonRunner.before-timeout-fix-20261121-121146.js`
+- `backups/index-before-dashboard-20261121-151744.html`
+
+### November 22 — Dynamic Courses and Lesson Reader
+- `backups/index.before-dynamic-courses-20261122-102619.html`
+- `backups/index.before-courses-load-fix-20261122-103104.html`
+- `backups/index.before-lesson-reader-20261122-105234.html`
+- `src/controllers/courseController.js.before-lesson-exercises-20261122084033.bak`
+
+### November 22 — Practice Interface and UI Refinement
+- `backups/index.before-practice-fix-20261122-110735.html`
+- `backups/index.before-integrated-practice-20261122-123044.html`
+- `backups/index.before-practice-integration-20261122-124058.html`
+- `backups/index.before-practice-patch-20261122-124340.html`
+- `backups/index.before-remove-duplicate-go-20261122-130402.html`
+- `backups/index.before-fix-go-20261122-131927.html`
+- `backups/index.before-sidebar-fix-20261122-133521.html`
+- `public/index.html.before-mojibake-repair-20261122-135353.bak`
+- `public/index.html.before-final-icon-fix.bak`
+
+### November 22–23 — AI Tutor and Persistent Chat History
+- `public/index.html.before-live-ai-1795419977830.bak`
+- `src/controllers/aiController.js.before-ai-history-2026-11-23T07-55-48-452Z.bak`
+- `src/routes/aiRoutes.js.before-ai-history-2026-11-23T07-55-48-452Z.bak`
+- `src/database/index.js.before-ai-history-2026-11-23T07-55-48-452Z.bak`
+- `public/index.html.before-ai-history-2026-11-23T07-55-48-452Z.bak`
+
+### Evidence Limitations
+
+- These files are surviving snapshots, not a complete record of every source-code change.
+- A file named `before-X` generally represents the state before the named change, not the completed implementation itself.
+- Some dates are inferred from backup filenames and development records.
+- The original initial project snapshot and original Git history are unavailable.
+- This evidence index documents the basis for the reconstructed timeline; it does not claim that every feature was first implemented on the exact date shown.
+
