@@ -442,7 +442,7 @@ body.session-checking::before {
 
 <section class="page" id="projects"><h1>Projects</h1><p class="sub">Turn your knowledge into real-world skills.</p><div class="grid courses"><div class="card"><div class="tag">PYTHON · BEGINNER</div><h2>Personal Expense Tracker</h2><p class="muted small">Build a simple application to record and summarize expenses.</p><button class="btn" data-learnio-action="project-expense">View project</button></div><div class="card"><div class="tag">JAVASCRIPT · INTERMEDIATE</div><h2>Interactive Task Manager</h2><p class="muted small">Create a task management app with persistent data.</p><button class="btn" data-learnio-action="project-task">View project</button></div></div></section>
 
-<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Ask, explore, and learn.</p><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" placeholder="Ask anything about programming..."><button class="btn" data-learnio-action="ask-ai">Send</button></div></div><p class="small muted">Powered by Learnio AI Tutor.</p></section>
+<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Ask, explore, and learn.</p><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" maxlength="4000" placeholder="Ask anything about programming..."><button class="btn" data-learnio-action="ask-ai">Send</button></div><label class="small muted" style="display:block;margin-top:10px"><input type="checkbox" id="includeCurrentCode"> Include my current exercise code with this question</label></div><p class="small muted">When enabled, the current exercise code is sent to the AI provider along with your question.</p><p class="small muted">Powered by Learnio AI Tutor.</p></section>
 
 <section class="page" id="achievements"><h1>Achievements</h1><p class="sub">Every step forward deserves recognition.</p><div class="grid courses"><div class="card"><div style="font-size:40px">🏆</div><h2>7-Day Streak</h2><p class="small muted">Learn for seven consecutive days.</p><span class="tag">UNLOCKED</span></div><div class="card"><div style="font-size:40px">⚡</div><h2>XP Collector</h2><p class="small muted">Earn your first 1,000 XP.</p><span class="tag">UNLOCKED</span></div><div class="card"><div style="font-size:40px">💻</div><h2>Code Starter</h2><p class="small muted">Complete your first coding challenge.</p><span class="tag">UNLOCKED</span></div></div></section>
 
@@ -2350,10 +2350,28 @@ async function askAI() {
                 'Content-Type': 'application/json'
             },
             credentials: 'same-origin',
-            body: JSON.stringify({
-                message: question,
-                context: context
-            })
+            body: JSON.stringify((() => {
+                const payload = {
+                    message: question,
+                    context: context
+                };
+
+                const includeCode =
+                    document.getElementById('includeCurrentCode')?.checked;
+
+                const editor = document.getElementById('code');
+
+                if (
+                    includeCode &&
+                    context.exerciseId &&
+                    editor &&
+                    typeof editor.value === 'string'
+                ) {
+                    payload.code = editor.value.slice(0, 12000);
+                }
+
+                return payload;
+            })())
         });
 
         const data = await response.json().catch(() => ({}));

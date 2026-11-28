@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 
 if (!process.env.JWT_SECRET ||
     process.env.JWT_SECRET === 'replace_with_a_long_random_secret') {
@@ -17,7 +17,23 @@ const dashboardRoutes = require('./src/routes/dashboardRoutes');
 const courseRoutes = require('./src/routes/courseRoutes');
 const aiRoutes = require('./src/routes/aiRoutes');
 const app = express();
+
+if (process.env.TRUST_PROXY_HOPS !== undefined) {
+    const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS);
+
+    if (
+        !Number.isInteger(trustProxyHops) ||
+        trustProxyHops < 0 ||
+        trustProxyHops > 5
+    ) {
+        throw new Error('TRUST_PROXY_HOPS must be an integer between 0 and 5.');
+    }
+
+    app.set('trust proxy', trustProxyHops);
+}
 const PORT = Number(process.env.PORT) || 5000;
+const HOST = process.env.HOST ||
+    (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 
 app.disable('x-powered-by');
 app.use(helmet({
@@ -78,13 +94,41 @@ app.use((err, req, res, next) => {
     });
 });
 
-app.listen(PORT, '127.0.0.1', () => {
-    console.log(`Learnio server running at http://127.0.0.1:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+    console.log(`Learnio server listening on ${HOST}:${PORT}`);
 });
 
+let shuttingDown = false;
+
 function shutdown() {
-    db.close();
-    process.exit(0);
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    const forceTimer = setTimeout(() => {
+        server.closeAllConnections?.();
+
+        try {
+            db.close();
+        } catch (error) {
+            console.error('Database shutdown error:', error.message);
+        }
+
+        process.exit(1);
+    }, 10000);
+
+    forceTimer.unref();
+
+    server.close(() => {
+        clearTimeout(forceTimer);
+
+        try {
+            db.close();
+            process.exit(0);
+        } catch (error) {
+            console.error('Database shutdown error:', error.message);
+            process.exit(1);
+        }
+    });
 }
 
 process.on('SIGINT', shutdown);

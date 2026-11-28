@@ -1,4 +1,4 @@
-﻿# Learnio — API Documentation
+# Learnio — API Documentation
 
 ## 1. Overview
 
@@ -397,7 +397,7 @@ Possible errors:
 
 - `404` — Exercise not found.
 
-Hidden test cases are not included in the exercise response.
+Hidden test cases are not included in the exercise response. During grading, each test case is executed in a separate Docker container and workspace; a submission receives only the arguments for the current case. Expected values and other test inputs remain outside the container.
 
 ### 4.2 Save Exercise Draft
 

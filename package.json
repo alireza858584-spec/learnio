@@ -8,14 +8,18 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test tests/unit.test.js",
+    "test:docker:runner": "node tests/runner-test.js",
+    "test:docker:security": "node tests/runner-security-test.js",
+    "test:docker:isolation": "node tests/hidden-test-isolation-test.js",
+    "test:docker:grading": "node tests/grading-service-test.js",
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "private": "true",
+  "private": true,
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",

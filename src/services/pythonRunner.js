@@ -9,7 +9,8 @@ const IMAGE = process.env.PYTHON_SANDBOX_IMAGE || 'learnio-python-sandbox:1.0';
 const MAX_CODE_LENGTH = 20000;
 const MAX_OUTPUT_LENGTH = 10000;
 const MAX_DOCKER_OUTPUT = 65536;
-const MAX_TEST_CASES = 100;
+const MAX_TEST_CASES = 25;
+const MAX_BATCH_DURATION_MS = 90000;
 
 const DOCKER_STARTUP_ALLOWANCE_MS = 25000;
 const DOCKER_SHUTDOWN_GRACE_MS = 5000;
@@ -361,187 +362,270 @@ async function runPythonBatch(options) {
     const config = validateOptions(options);
     const startedAt = Date.now();
 
-    const containerName =
-        'learnio-batch-' + randomUUID().replace(/-/g, '');
+    const results = [];
+    let totalExecutionMs = 0;
+    const batchDeadline = startedAt + MAX_BATCH_DURATION_MS;
 
-    const workspace = fs.mkdtempSync(
-        path.join(os.tmpdir(), 'learnio-python-batch-')
-    );
+    // Each test case gets its own container and workspace. Student code can
+    // inspect its mounted input file, so a container must never receive the
+    // arguments for other (including hidden) test cases.
+    for (let index = 0; index < config.testCases.length; index++) {
+        const testCase = config.testCases[index];
+        const remainingBatchMs = batchDeadline - Date.now();
 
-    try {
-        const wrapperPath = path.join(workspace, 'main.py');
-        const studentPath = path.join(workspace, 'student.py');
-        const inputPath = path.join(workspace, 'input.json');
+        if (remainingBatchMs <= 0) {
+            for (let remaining = index;
+                remaining < config.testCases.length;
+                remaining++) {
+                results.push({
+                    success: false,
+                    timedOut: true,
+                    result: null,
+                    stdout: '',
+                    stderr: 'Submission exceeded the total sandbox time limit.',
+                    executionMs: 0
+                });
+            }
 
-        fs.writeFileSync(wrapperPath, createPythonWrapper(), {
-            encoding: 'utf8',
-            mode: 0o600
-        });
+            return {
+                success: true,
+                timedOut: true,
+                results,
+                executionMs: Date.now() - startedAt,
+                stderr: ''
+            };
+        }
 
-        fs.writeFileSync(studentPath, config.code, {
-            encoding: 'utf8',
-            mode: 0o600
-        });
+        const containerName =
+            'learnio-test-' + randomUUID().replace(/-/g, '');
 
-        fs.writeFileSync(
-            inputPath,
-            JSON.stringify(config.testCases),
-            {
+        const workspace = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'learnio-python-test-')
+        );
+
+        try {
+            const wrapperPath = path.join(workspace, 'main.py');
+            const studentPath = path.join(workspace, 'student.py');
+            const inputPath = path.join(workspace, 'input.json');
+
+            fs.writeFileSync(wrapperPath, createPythonWrapper(), {
                 encoding: 'utf8',
                 mode: 0o600
+            });
+
+            fs.writeFileSync(studentPath, config.code, {
+                encoding: 'utf8',
+                mode: 0o600
+            });
+
+            // Only the current test's arguments are mounted into this
+            // container. The expected result and all other cases stay in
+            // the Node.js grading process.
+            fs.writeFileSync(
+                inputPath,
+                JSON.stringify([testCase]),
+                {
+                    encoding: 'utf8',
+                    mode: 0o600
+                }
+            );
+
+            const dockerArgs = [
+                'run',
+                '--rm',
+                '--name', containerName,
+                '--network', 'none',
+                '--memory', `${config.memoryLimitMb}m`,
+                '--memory-swap', `${config.memoryLimitMb}m`,
+                '--cpus', '0.5',
+                '--pids-limit', '64',
+                '--read-only',
+                '--tmpfs', '/tmp:rw,noexec,nosuid,size=16m',
+                '--cap-drop', 'ALL',
+                '--security-opt', 'no-new-privileges',
+                '--user', '10001:10001',
+                '--env', `LEARNIO_FUNCTION_NAME=${config.functionName}`,
+                '--env', `LEARNIO_TIME_LIMIT_MS=${config.timeLimitMs}`,
+                '--mount',
+                `type=bind,source=${workspace},target=/workspace,readonly`,
+                IMAGE,
+                'python', '-I', '-B', '/workspace/main.py'
+            ];
+
+            const totalTimeoutMs = Math.min(
+                DOCKER_STARTUP_ALLOWANCE_MS +
+                    config.timeLimitMs +
+                    DOCKER_SHUTDOWN_GRACE_MS,
+                remainingBatchMs
+            );
+
+            const dockerResult = await runDocker(
+                dockerArgs,
+                totalTimeoutMs,
+                containerName
+            );
+
+            if (dockerResult.timedOut) {
+                // Preserve completed results and mark this and all remaining
+                // tests as timed out. No unexecuted test input enters a
+                // container after this point.
+                results.push({
+                    success: false,
+                    timedOut: true,
+                    result: null,
+                    stdout: '',
+                    stderr: 'Sandbox execution exceeded its maximum allowed time.',
+                    executionMs: totalTimeoutMs
+                });
+
+                for (let remaining = index + 1;
+                    remaining < config.testCases.length;
+                    remaining++) {
+                    results.push({
+                        success: false,
+                        timedOut: true,
+                        result: null,
+                        stdout: '',
+                        stderr: 'Not executed because an earlier test exceeded the sandbox time limit.',
+                        executionMs: 0
+                    });
+                }
+
+                return {
+                    success: true,
+                    timedOut: true,
+                    results,
+                    executionMs: Date.now() - startedAt,
+                    stderr: ''
+                };
             }
-        );
 
-        const dockerArgs = [
-            'run',
-            '--rm',
-            '--name', containerName,
-            '--network', 'none',
-            '--memory', `${config.memoryLimitMb}m`,
-            '--memory-swap', `${config.memoryLimitMb}m`,
-            '--cpus', '0.5',
-            '--pids-limit', '64',
-            '--read-only',
-            '--tmpfs', '/tmp:rw,noexec,nosuid,size=16m',
-            '--cap-drop', 'ALL',
-            '--security-opt', 'no-new-privileges',
-            '--user', '10001:10001',
-            '--env', `LEARNIO_FUNCTION_NAME=${config.functionName}`,
-            '--env', `LEARNIO_TIME_LIMIT_MS=${config.timeLimitMs}`,
-            '--mount',
-            `type=bind,source=${workspace},target=/workspace,readonly`,
-            IMAGE,
-            'python', '-I', '-B', '/workspace/main.py'
-        ];
+            if (dockerResult.outputLimitExceeded) {
+                return {
+                    success: false,
+                    timedOut: false,
+                    results: [],
+                    executionMs: Date.now() - startedAt,
+                    stderr: 'Sandbox output limit exceeded.'
+                };
+            }
 
-        const totalExecutionBudget =
-            config.testCases.length * config.timeLimitMs;
+            const marker = '__LEARNIO_BATCH_RESULT_91a7d2__';
+            const markerIndex = dockerResult.stdout.lastIndexOf(marker);
 
-        const totalTimeoutMs =
-            DOCKER_STARTUP_ALLOWANCE_MS +
-            totalExecutionBudget +
-            DOCKER_SHUTDOWN_GRACE_MS;
+            if (dockerResult.exitCode !== 0 || markerIndex === -1) {
+                return {
+                    success: false,
+                    timedOut: false,
+                    results: [],
+                    executionMs: Date.now() - startedAt,
+                    stderr: dockerResult.stderr.slice(0, MAX_OUTPUT_LENGTH) ||
+                        'Python sandbox failed to execute.'
+                };
+            }
 
-        const dockerResult = await runDocker(
-            dockerArgs,
-            totalTimeoutMs,
-            containerName
-        );
+            const jsonLine = dockerResult.stdout
+                .slice(markerIndex + marker.length)
+                .split(/\r?\n/, 1)[0];
 
-        const executionMs = Date.now() - startedAt;
+            let payload;
 
-        if (dockerResult.timedOut) {
-            return {
-                success: false,
-                timedOut: true,
-                results: [],
-                executionMs,
-                stderr: 'Sandbox exceeded its maximum allowed time.'
-            };
-        }
+            try {
+                payload = JSON.parse(jsonLine);
+            } catch {
+                return {
+                    success: false,
+                    timedOut: false,
+                    results: [],
+                    executionMs: Date.now() - startedAt,
+                    stderr: 'Invalid response from Python sandbox.'
+                };
+            }
 
-        if (dockerResult.outputLimitExceeded) {
-            return {
-                success: false,
-                timedOut: false,
-                results: [],
-                executionMs,
-                stderr: 'Sandbox output limit exceeded.'
-            };
-        }
+            if (
+                !payload.ok ||
+                !Array.isArray(payload.results) ||
+                payload.results.length !== 1
+            ) {
+                return {
+                    success: false,
+                    timedOut: false,
+                    results: [],
+                    executionMs: Date.now() - startedAt,
+                    stderr: String(
+                        payload.error ||
+                        'Python sandbox returned an invalid result.'
+                    ).slice(0, MAX_OUTPUT_LENGTH)
+                };
+            }
 
-        const marker = '__LEARNIO_BATCH_RESULT_91a7d2__';
-        const markerIndex = dockerResult.stdout.lastIndexOf(marker);
+            const result = payload.results[0];
 
-        if (dockerResult.exitCode !== 0 || markerIndex === -1) {
-            return {
-                success: false,
-                timedOut: false,
-                results: [],
-                executionMs,
-                stderr: dockerResult.stderr.slice(0, MAX_OUTPUT_LENGTH) ||
-                    'Python sandbox failed to execute.'
-            };
-        }
-
-        const jsonLine = dockerResult.stdout
-            .slice(markerIndex + marker.length)
-            .split(/\r?\n/, 1)[0];
-
-        let payload;
-
-        try {
-            payload = JSON.parse(jsonLine);
-        } catch {
-            return {
-                success: false,
-                timedOut: false,
-                results: [],
-                executionMs,
-                stderr: 'Invalid response from Python sandbox.'
-            };
-        }
-
-        if (!payload.ok || !Array.isArray(payload.results)) {
-            return {
-                success: false,
-                timedOut: false,
-                results: [],
-                executionMs,
-                stderr: String(payload.error || 'Python sandbox returned an invalid result.')
-                    .slice(0, MAX_OUTPUT_LENGTH)
-            };
-        }
-
-        const results = payload.results.map(result => ({
-            success: result.ok === true,
-            timedOut: result.timed_out === true,
-            result: result.result,
-            stdout: String(result.stdout || '').slice(0, MAX_OUTPUT_LENGTH),
-            stderr: String(result.stderr || '').slice(0, MAX_OUTPUT_LENGTH),
-            executionMs: Number(result.execution_ms) || 0
-        }));
-
-        if (results.length !== config.testCases.length) {
-            return {
-                success: false,
-                timedOut: false,
-                results: [],
-                executionMs,
-                stderr: 'Sandbox returned an unexpected number of test results.'
-            };
-        }
-
-        return {
-            success: true,
-            timedOut: false,
-            results,
-            executionMs,
-            stderr: ''
-        };
-
-    } finally {
-        try {
-            execFileSync('docker', ['rm', '-f', containerName], {
-                windowsHide: true,
-                stdio: 'ignore',
-                timeout: DOCKER_SHUTDOWN_GRACE_MS
+            results.push({
+                success: result.ok === true,
+                timedOut: result.timed_out === true,
+                result: result.result,
+                stdout: String(result.stdout || '').slice(0, MAX_OUTPUT_LENGTH),
+                stderr: String(result.stderr || '').slice(0, MAX_OUTPUT_LENGTH),
+                executionMs: Number(result.execution_ms) || 0
             });
-        } catch {
-            // Container may already have been removed.
-        }
 
-        try {
-            fs.rmSync(workspace, {
-                recursive: true,
-                force: true,
-                maxRetries: 3,
-                retryDelay: 100
-            });
-        } catch {
-            // Best-effort cleanup.
+            if (result.timed_out === true) {
+                for (let remaining = index + 1;
+                    remaining < config.testCases.length;
+                    remaining++) {
+                    results.push({
+                        success: false,
+                        timedOut: true,
+                        result: null,
+                        stdout: '',
+                        stderr: 'Not executed because an earlier test exceeded the sandbox time limit.',
+                        executionMs: 0
+                    });
+                }
+
+                return {
+                    success: true,
+                    timedOut: true,
+                    results,
+                    executionMs: Date.now() - startedAt,
+                    stderr: ''
+                };
+            }
+
+        } finally {
+            try {
+                execFileSync('docker', ['rm', '-f', containerName], {
+                    windowsHide: true,
+                    stdio: 'ignore',
+                    timeout: DOCKER_SHUTDOWN_GRACE_MS
+                });
+            } catch {
+                // Container may already have been removed by --rm.
+            }
+
+            try {
+                fs.rmSync(workspace, {
+                    recursive: true,
+                    force: true,
+                    maxRetries: 3,
+                    retryDelay: 100
+                });
+            } catch {
+                // Best-effort cleanup.
+            }
         }
     }
+
+    totalExecutionMs = Date.now() - startedAt;
+
+    return {
+        success: true,
+        timedOut: results.some(result => result.timedOut),
+        results,
+        executionMs: totalExecutionMs,
+        stderr: ''
+    };
 }
 
 // Backward-compatible single-test runner.

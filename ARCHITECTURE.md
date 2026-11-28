@@ -1,4 +1,4 @@
-﻿# Learnio — System Architecture
+# Learnio — System Architecture
 
 ## 1. Project Overview
 
@@ -166,9 +166,11 @@ The Docker execution environment applies restrictions including:
 - Read-only filesystem.
 - Dropped Linux capabilities.
 
-The runner supports batch test execution and per-test execution results.
+The runner exposes a batch interface to the grading service, but executes each test case in a separate Docker container and workspace. A container receives only the current test case's arguments; the other cases and all expected results remain in the Node.js grading process. This prevents submitted code from reading the full hidden input set from a shared mounted file.
 
-Hidden test cases are used for evaluation, but their private inputs and expected answers are not included in public test results.
+The runner limits an exercise to 25 test cases and applies a 90-second overall submission budget in addition to per-test time limits. The Docker-backed isolation regression test must be run on the target Docker environment before release.
+
+Hidden test cases are used for evaluation. Their expected results are never mounted into the execution container or returned by the public API.
 
 The exercise submission workflow also enforces a maximum of three failed attempts and prevents repeated rewards for already completed exercises.
 
@@ -245,6 +247,14 @@ The current implementation includes several security controls:
 - User-scoped AI conversation history.
 - Environment-based secret configuration.
 
+## 12.1 Server Binding and Shutdown
+
+The server binds to `127.0.0.1` by default in development and `0.0.0.0` by default when `NODE_ENV=production`. `HOST` can override the bind address.
+
+When deployed behind a trusted reverse proxy, configure `TRUST_PROXY_HOPS` to the exact number of trusted proxy hops. Do not enable proxy trust without confirming the deployment topology, because Express uses the forwarded client address for rate limiting.
+
+The process handles `SIGINT` and `SIGTERM` by stopping new connections, allowing active requests to finish, and closing the SQLite connection. A 10-second forced shutdown deadline prevents indefinite termination.
+
 ## 13. Configuration and Local Development
 
 The application uses environment variables for sensitive and environment-specific configuration.
@@ -291,7 +301,7 @@ The following distinctions are important:
 - The backend uses SQLite rather than a separate database server.
 - Python execution depends on Docker.
 - AI tutoring depends on a valid Groq API configuration.
-- The package currently contains a placeholder test script; a complete automated regression test suite is not yet configured.
+- `npm test` runs the Docker-independent Node.js validation suite. Docker-backed runner, isolation, security, and grading tests are exposed as separate npm scripts and must be run on a machine with Docker available.
 - This document does not claim that unimplemented instructor administration, course authoring, or production deployment workflows are complete.
 
 ## 15. Related Documentation

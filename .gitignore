@@ -11,6 +11,15 @@ data/
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+
+# Local credentials and certificates
+*.pem
+*.key
 
 # Backups
 backups/
@@ -21,6 +30,9 @@ backups/
 # Logs and coverage
 coverage/
 *.log
+.cache/
+tmp/
+temp/
 
 # Local-only files
 learnioapiai.txt
