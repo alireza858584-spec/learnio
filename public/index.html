@@ -251,6 +251,7 @@ body.session-checking::before {
         aria-live="polite"></p>
     </form>
 
+    <button class="btn secondary" id="forgotPassword" type="button">Forgot password?</button>
     <p class="small muted auth-footnote">
       Your session is protected with an HttpOnly cookie.
     </p>
@@ -268,6 +269,10 @@ body.session-checking::before {
 <button data-page="ai">AI Tutor</button>
 <button data-page="achievements">Achievements</button>
 <button id="instructorNav" data-page="instructor" hidden>Instructor panel</button>
+<button id="assignmentsNav" data-page="assignments" hidden>Assignments</button>
+<button id="adminNav" data-page="admin" hidden>Admin panel</button>
+<button data-page="notifications">Notifications</button>
+<button data-page="settings">Settings</button>
 </nav>
 </aside>
 <main class="main">
@@ -298,7 +303,7 @@ body.session-checking::before {
         <div class="card">
             <div class="stat-label">COMPLETED EXERCISES</div>
             <div class="stat-value" id="dashboardCompletedExercises">0</div>
-            <div class="small muted">Successfully completed</div>
+            <div class="small muted">Across all learning activities</div>
         </div>
         <div class="card">
             <div class="stat-label">TOTAL ATTEMPTS</div>
@@ -330,6 +335,7 @@ body.session-checking::before {
 <section class="page" id="courses">
     <h1>Explore courses</h1>
     <p class="sub">Build real skills with structured, hands-on learning paths.</p>
+    <form id="courseSearch" class="card" style="margin-bottom:12px"><label>Search courses <input id="courseQuery" maxlength="100" type="search"></label> <label>Difficulty <select id="courseDifficulty"><option value="">All</option><option>beginner</option><option>intermediate</option><option>advanced</option></select></label> <button class="btn secondary" type="submit">Search</button></form>
     <div class="grid courses" id="courseList">
         <div class="card" style="padding:24px">
             Loading courses...
@@ -424,9 +430,10 @@ body.session-checking::before {
                     <span class="small muted">main.py</span>
                 </div>
 
-                <textarea class="code" id="code"></textarea>
+                <div id="questionOptions"></div><textarea class="code" id="code" aria-label="Your solution or answer"></textarea>
 
-                <button class="btn" style="margin-top:12px" data-learnio-action="run-code">Run &amp; Submit</button>
+                <button class="btn" style="margin-top:12px" data-learnio-action="run-code">Submit</button>
+                <button class="btn secondary" style="margin-top:12px" data-learnio-action="run-public">Run public tests</button>
                 <button class="btn secondary" style="margin-top:12px" data-learnio-action="reset-code">Reset</button>
             </div>
 
@@ -440,15 +447,16 @@ body.session-checking::before {
     </div>
 </section>
 
-<section class="page" id="projects"><h1>Projects</h1><p class="sub">Turn your knowledge into real-world skills.</p><div class="grid courses"><div class="card"><div class="tag">PYTHON · BEGINNER</div><h2>Personal Expense Tracker</h2><p class="muted small">Build a simple application to record and summarize expenses.</p><button class="btn" data-learnio-action="project-expense">View project</button></div><div class="card"><div class="tag">JAVASCRIPT · INTERMEDIATE</div><h2>Interactive Task Manager</h2><p class="muted small">Create a task management app with persistent data.</p><button class="btn" data-learnio-action="project-task">View project</button></div></div></section>
+<section class="page" id="projects"><h1>Projects</h1><div id="projectsContent"></div></section>
 
-<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Ask, explore, and learn.</p><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" maxlength="4000" placeholder="Ask anything about programming..."><button class="btn" data-learnio-action="ask-ai">Send</button></div><label class="small muted" style="display:block;margin-top:10px"><input type="checkbox" id="includeCurrentCode"> Include my current exercise code with this question</label></div><p class="small muted">When enabled, the current exercise code is sent to the AI provider along with your question.</p><p class="small muted">Powered by Learnio AI Tutor.</p></section>
+<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Premium membership required.</p><p id="aiMembershipStatus" class="small muted" role="status">Checking membership…</p><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" disabled maxlength="4000" placeholder="Ask anything about programming..."><button class="btn" disabled data-learnio-action="ask-ai">Send</button></div><label class="small muted" style="display:block;margin-top:10px"><input type="checkbox" disabled id="includeCurrentCode"> Include my current exercise code with this question</label></div><p class="small muted">When enabled, the current exercise code is sent to the AI provider along with your question.</p><p class="small muted">Powered by Learnio AI Tutor.</p></section>
 
-<section class="page" id="achievements"><h1>Achievements</h1><p class="sub">Every step forward deserves recognition.</p><div class="grid courses"><div class="card"><div style="font-size:40px">🏆</div><h2>7-Day Streak</h2><p class="small muted">Learn for seven consecutive days.</p><span class="tag">UNLOCKED</span></div><div class="card"><div style="font-size:40px">⚡</div><h2>XP Collector</h2><p class="small muted">Earn your first 1,000 XP.</p><span class="tag">UNLOCKED</span></div><div class="card"><div style="font-size:40px">💻</div><h2>Code Starter</h2><p class="small muted">Complete your first coding challenge.</p><span class="tag">UNLOCKED</span></div></div></section>
+<section class="page" id="achievements"><h1>Achievements</h1><div id="achievementsContent"></div></section>
 
-<section class="page" id="instructor"><h1>Instructor dashboard</h1><p class="sub">Manage your classroom and track student progress.</p><div class="grid stats"><div class="card"><div class="stat-label">TOTAL STUDENTS</div><div class="stat-value">128</div></div><div class="card"><div class="stat-label">ACTIVE CLASSROOMS</div><div class="stat-value">4</div></div><div class="card"><div class="stat-label">PENDING REVIEWS</div><div class="stat-value">12</div></div><div class="card"><div class="stat-label">ASSIGNMENTS</div><div class="stat-value">26</div></div></div><div class="card"><h2>Recent student activity</h2><div class="lesson">Ã°Å¸â€˜Â©Ã¢â‚¬ÂÃ°Å¸Å½â€œ &nbsp; Sarah Johnson <span class="muted small">Completed Python Functions</span></div><div class="lesson">Ã°Å¸â€˜Â¨Ã¢â‚¬ÂÃ°Å¸Å½â€œ &nbsp; Michael Chen <span class="muted small">Submitted JavaScript Project</span></div><div class="lesson">Ã°Å¸â€˜Â©Ã¢â‚¬ÂÃ°Å¸Å½â€œ &nbsp; Emma Wilson <span class="muted small">Needs feedback · SQL Quiz</span></div><button class="btn" data-learnio-action="classroom-demo">Manage classroom</button></div><p class="small muted" style="margin-top:15px">Sample instructor data Ã¢â‚¬â€ not connected to a real classroom.</p></section>
+<section class="page" id="assignments"><h1>Assignments</h1><div id="assignmentsContent"></div></section><section class="page" id="admin"><h1>Administration</h1><div id="adminContent"></div></section><section class="page" id="notifications"><h1>Notifications</h1><div id="notificationsContent"></div></section><section class="page" id="settings"><h1>Profile and settings</h1><div id="settingsContent"></div></section><section class="page" id="instructor"><h1>Instructor dashboard</h1><div id="instructorContent"></div></section>
 </main></div>
 <div class="toast" id="toast"></div>
+<script src="/platform.js"></script>
 <script>
 'use strict';
 
@@ -595,6 +603,9 @@ function renderAuthenticatedApp(user) {
         user.role === 'admin';
 
     document.getElementById('instructorNav').hidden = !canTeach;
+    document.getElementById('adminNav').hidden = user.role !== 'admin';
+    document.getElementById('assignmentsNav').hidden = user.role !== 'student';
+    for(const page of ['projects','achievements','exercise']) document.querySelector(`[data-page="${page}"]`).hidden=user.role!=='student';
 
     const requestedPage = window.location.hash.slice(1);
 
@@ -695,6 +706,7 @@ async function loadCurrentSession() {
 }
 
 async function logout() {
+    if(submissionInProgress){notify('Wait for the current execution to finish.');return;}
     try {
         await flushDraftSave();
 
@@ -742,10 +754,10 @@ function renderDashboardCourse(course) {
     description.className = 'small muted';
 
     description.textContent =
-        (Number(course.completedLessons) || 0) +
+        (Number(course.completedExercises) || 0) +
         ' of ' +
-        (Number(course.totalLessons) || 0) +
-        ' lessons completed';
+        (Number(course.totalExercises) || 0) +
+        ' course exercises completed';
 
     content.appendChild(title);
     content.appendChild(progress);
@@ -818,6 +830,7 @@ async function loadDashboard() {
     }
 
     const requestedUserId = currentUser.id;
+    if(submissionInProgress) return false;
 
     const coursesContainer = document.getElementById('dashboardCourses');
     const activityContainer = document.getElementById('dashboardRecentActivity');
@@ -925,6 +938,8 @@ async function loadDashboard() {
 }
 
 function go(id, options = {}) {
+    if (submissionInProgress) {notify('Wait for the current code execution to finish.');return;}
+    if ((id==='admin' && currentUser?.role!=='admin') || (['assignments','projects','achievements','exercise'].includes(id) && currentUser?.role!=='student')) {notify('Permission denied.');return;}
     if (
         id === 'instructor' &&
         (
@@ -949,7 +964,7 @@ function go(id, options = {}) {
             lessonMount.replaceChildren();
         }
 
-        activeExerciseId = 'exercise-add-numbers';
+        activeExerciseId = options.exerciseId || 'exercise-add-numbers';
     }
 
     document.querySelectorAll('.page').forEach(page => {
@@ -959,8 +974,10 @@ function go(id, options = {}) {
     target.classList.add('active');
 
     if (id === 'dashboard') loadDashboard();
+    if (id === 'ai') void refreshAiMembership();
     if (id === 'courses') loadCourses();
-    if (id === 'exercise') loadExercise('exercise-add-numbers');
+    if (id === 'exercise') loadExercise(options.exerciseId || 'exercise-add-numbers');
+    if (['projects','achievements','instructor','admin','assignments','notifications','settings'].includes(id)) platform.view(id);
 
     document.querySelectorAll('.nav button').forEach(button => {
         button.classList.toggle('active', button.dataset.page === id);
@@ -1039,7 +1056,8 @@ async function loadCourses() {
     container.appendChild(loading);
 
     try {
-        const data = await apiRequest('/api/courses');
+        const params=new URLSearchParams({q:document.getElementById('courseQuery').value,difficulty:document.getElementById('courseDifficulty').value});
+        const data = await apiRequest('/api/courses?'+params);
         const courses = Array.isArray(data.courses) ? data.courses : [];
 
         container.replaceChildren();
@@ -1100,7 +1118,7 @@ async function loadCourses() {
 
             if (course.isEnrolled) {
                 info.textContent =
-                    `${course.completedLessons} / ${course.totalLessons} lessons completed · ${percent}%`;
+                    `${course.completedExercises} / ${course.totalExercises} course exercises completed · ${percent}%`;
             } else {
                 info.textContent =
                     `${course.totalLessons} lessons · Not enrolled`;
@@ -1164,6 +1182,7 @@ async function openCourse(courseId) {
             `Language: ${course.language || 'N/A'}\n` +
             `Difficulty: ${course.difficulty || 'N/A'}\n` +
             `Lessons: ${course.completedLessons} / ${course.totalLessons}\n` +
+            `Course exercises: ${course.completedExercises} / ${course.totalExercises}\n` +
             `Progress: ${course.progressPercent}%`;
 
         const enrolled = Boolean(course.isEnrolled);
@@ -1714,7 +1733,7 @@ function renderExerciseProgress() {
             ? 'Exercise completed'
             : remaining === 0
                 ? 'Attempts exhausted'
-                : '▶ Run & Submit';
+                : 'Submit';
     }
 }
 
@@ -1838,12 +1857,20 @@ async function loadExercise(requestedExerciseId = 'exercise-add-numbers') {
             }
 
             if (editor) {
-                editor.value = '';
+                editor.value = data.draft_code ?? exerciseDetails.starter_code ?? '';
+                const questionOptions=document.getElementById('questionOptions');
+                questionOptions.replaceChildren();
+                const question=['choice','output'].includes(exerciseDetails.activity_type);
+                document.querySelector('[data-learnio-action="run-public"]').hidden=question;
+                for(const option of exerciseDetails.options||[]){
+                    const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=option;
+                    b.addEventListener('click',()=>{editor.value=option;queueDraftSave();});questionOptions.append(b);
+                }
 
                 editor.dataset.loadedExerciseId = exerciseDetails.id;
             }
 
-            output.textContent = 'Exercise loaded successfully. Start with a blank editor.';
+            output.textContent = 'Exercise loaded. Run public tests or submit for grading.';
 
             renderExerciseProgress();
 
@@ -1875,6 +1902,26 @@ async function loadExercise(requestedExerciseId = 'exercise-add-numbers') {
         }
     }
 }
+async function runPublicTests(button) {
+    if (submissionInProgress || !currentUser || !exerciseDetails) return;
+    const editor = document.getElementById('code');
+    const exerciseId = exerciseDetails.id;
+    const userId = currentUser.id;
+    const output = document.getElementById('output');
+    const results = document.getElementById('testResults');
+    if (!editor.value.trim()) { output.textContent = 'Please enter code.'; return; }
+    submissionInProgress = true;
+    button.disabled = true;
+    output.textContent = 'Running public tests...';
+    try {
+        const data = await apiRequest('/api/exercises/' + encodeURIComponent(exerciseId) + '/run', {method:'POST', body:JSON.stringify({code:editor.value})});
+        if (currentUser?.id !== userId || exerciseDetails?.id !== exerciseId) return;
+        output.textContent = [data.status, data.stdout, data.stderr].filter(Boolean).join('\n');
+        results.textContent = `${data.testsPassed} / ${data.totalTests} public tests passed. No graded attempt or XP recorded.\n` + data.publicResults.map(t=>`Test ${t.position}: ${t.message}`).join('\n');
+    } catch (error) { if (currentUser?.id === userId && exerciseDetails?.id === exerciseId) output.textContent = error.message; }
+    finally { submissionInProgress = false; button.disabled = false; }
+}
+
 async function runCode() {
     if (submissionInProgress) {
         return;
@@ -1899,7 +1946,7 @@ async function runCode() {
     }
 
     if (!editor.value.trim()) {
-        output.textContent = 'Please write some Python code first.';
+        output.textContent = 'Please enter a solution or answer first.';
         return;
     }
 
@@ -1912,7 +1959,7 @@ async function runCode() {
     const code = editor.value;
 
     if (!code.trim()) {
-        output.textContent = 'Please write some Python code first.';
+        output.textContent = 'Please enter a solution or answer first.';
         return;
     }
 
@@ -1931,6 +1978,7 @@ async function runCode() {
         return;
     }
 
+    const submittingUserId=currentUser.id, submittingExerciseId=exerciseDetails.id;
     let attemptLimitReached = false;
 
     submissionInProgress = true;
@@ -1954,6 +2002,7 @@ async function runCode() {
             }
         );
 
+        if (currentUser?.id !== submittingUserId || exerciseDetails?.id !== submittingExerciseId) return;
         exerciseProgress = {
             attempts: data.attempts,
             bestScore: data.bestScore,
@@ -2069,8 +2118,6 @@ async function runCode() {
                 'Level ' + data.level;
         }
 
-        loadDashboard();
-
         if (data.status === 'passed') {
             notify(
                 data.xpAwarded > 0
@@ -2171,6 +2218,9 @@ async function runCode() {
 
     } finally {
         submissionInProgress = false;
+        // The dashboard loader refuses to run while a submission is in progress.
+        // Refresh after the committed result, including failure or retry.
+        if (currentUser) void loadDashboard();
 
         submitButton.disabled =
             attemptLimitReached ||
@@ -2189,14 +2239,15 @@ async function runCode() {
                   (exerciseProgress &&
                    Number(exerciseProgress.remainingAttempts) <= 0)
                     ? 'Attempts exhausted'
-                    : '▶ Run & Submit';
+                    : 'Submit';
     }
 }
 
 function resetCode() {
     const editor = document.getElementById('code');
 
-    editor.value = '';
+    if (!exerciseDetails || !editor) return;
+    editor.value = exerciseDetails.starter_code ?? '';
 
     queueDraftSave();
 
@@ -2205,6 +2256,29 @@ function resetCode() {
 
     document.getElementById('testResults').textContent =
         'No tests executed yet.';
+}
+
+let aiMembershipRequest=0;
+async function refreshAiMembership() {
+    const status=document.getElementById('aiMembershipStatus');
+    const input=document.getElementById('question');
+    const button=document.querySelector('[data-learnio-action="ask-ai"]');
+    const checkbox=document.getElementById('includeCurrentCode');
+    const requestId=++aiMembershipRequest;
+    const userId=currentUser?.id;
+    if(!status||!input||!button||!checkbox||!userId)return;
+    input.disabled=button.disabled=checkbox.disabled=true;
+    status.textContent='Checking membership…';
+    try {
+        const membership=await apiRequest('/api/platform/membership');
+        if(currentUser?.id!==userId||requestId!==aiMembershipRequest)return;
+        const allowed=membership.aiEnabled===true&&membership.remaining>0;
+        const busy=button.textContent==='Thinking...';
+        input.disabled=button.disabled=checkbox.disabled=!allowed||busy;
+        status.textContent=!membership.aiEnabled?'AI Tutor is a Premium feature. Contact your administrator to upgrade.':membership.remaining===0?'Daily AI reply limit reached.':`Premium · ${membership.remaining} AI replies remaining today`;
+    } catch(error) {
+        if(currentUser?.id===userId&&requestId===aiMembershipRequest)status.textContent='Unable to verify membership. Reopen AI Tutor to retry.';
+    }
 }
 
 async function loadAIHistory() {
@@ -2276,43 +2350,27 @@ async function loadAIHistory() {
     return aiHistoryPromise;
 }
 
-async function askAI() {
-    const input = document.getElementById('question');
-    const messages = document.getElementById('messages');
-    const button = document.querySelector('[data-learnio-action="ask-ai"]');
-
-    if (!input || !messages) return;
-
-    const question = input.value.trim();
-
-    if (!question || (button && button.disabled)) return;
-
-    if (aiHistoryLoadedFor !== String(currentUser?.id)) {
-        await loadAIHistory();
+function buildAiChatPayload(question) {
+    const includeCode = document.getElementById('includeCurrentCode')?.checked;
+    if (includeCode) {
+        const editor = document.getElementById('code');
+        const id = exerciseDetails?.id;
+        if (!currentUser || exerciseLoadPromise || !id ||
+            exerciseOwnerUserId !== currentUser.id ||
+            String(activeExerciseId) !== String(id) ||
+            !editor || String(editor.dataset.loadedExerciseId) !== String(id)) {
+            throw new Error('Open an exercise in Practice Lab and wait for it to load before attaching code.');
+        }
+        if (typeof editor.value !== 'string' || !editor.value.trim()) {
+            throw new Error('Enter your exercise code before attaching it.');
+        }
+        if (editor.value.length > 12000) {
+            throw new Error('Exercise code exceeds the AI limit of 12000 characters.');
+        }
+        // The backend resolves and authorizes the actual exercise and course.
+        // Do not reuse a stale course/lesson selection from another page.
+        return { message: question, context: { exerciseId: String(id) }, code: editor.value };
     }
-
-    const userBubble = document.createElement('div');
-    userBubble.className = 'bubble me';
-    userBubble.textContent = question;
-    messages.appendChild(userBubble);
-
-    const loadingBubble = document.createElement('div');
-    loadingBubble.className = 'bubble';
-    loadingBubble.textContent = 'Learnio AI is thinking...';
-    messages.appendChild(loadingBubble);
-    loadingBubble.style.whiteSpace = 'pre-wrap';
-
-    input.value = '';
-    input.disabled = true;
-
-    const oldButtonText = button ? button.textContent : '';
-
-    if (button) {
-        button.disabled = true;
-        button.textContent = 'Thinking...';
-    }
-
-    messages.scrollTop = messages.scrollHeight;
 
     const context = {};
 
@@ -2343,42 +2401,75 @@ async function askAI() {
         }
     }
 
+    return { message: question, context };
+}
+
+async function askAI() {
+    const input = document.getElementById('question');
+    const messages = document.getElementById('messages');
+    const button = document.querySelector('[data-learnio-action="ask-ai"]');
+
+    if (!input || !messages) return;
+
+    const question = input.value.trim();
+
+    if (!question || (button && button.disabled)) return;
+
+    const requestingUserId = currentUser?.id;
+    let payload;
+    try {
+        payload = buildAiChatPayload(question);
+    } catch (error) {
+        notify(error.message);
+        return;
+    }
+    if (aiHistoryLoadedFor !== String(requestingUserId)) {
+        await loadAIHistory();
+    }
+    if (!currentUser || currentUser.id !== requestingUserId || (button && button.disabled)) return;
+
+    const userBubble = document.createElement('div');
+    userBubble.className = 'bubble me';
+    userBubble.textContent = question;
+    messages.appendChild(userBubble);
+    if (Object.hasOwn(payload, 'code')) {
+        const attached = document.createElement('div');
+        attached.className = 'small muted';
+        attached.textContent = 'Exercise code attached: ' + payload.context.exerciseId;
+        messages.appendChild(attached);
+    }
+
+    const loadingBubble = document.createElement('div');
+    loadingBubble.className = 'bubble';
+    loadingBubble.textContent = 'Learnio AI is thinking...';
+    messages.appendChild(loadingBubble);
+    loadingBubble.style.whiteSpace = 'pre-wrap';
+
+    input.value = '';
+    input.disabled = true;
+
+    const oldButtonText = button ? button.textContent : '';
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'Thinking...';
+    }
+
+    messages.scrollTop = messages.scrollHeight;
+
     try {
         const response = await fetch('/api/ai/chat', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
+            headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
-            body: JSON.stringify((() => {
-                const payload = {
-                    message: question,
-                    context: context
-                };
-
-                const includeCode =
-                    document.getElementById('includeCurrentCode')?.checked;
-
-                const editor = document.getElementById('code');
-
-                if (
-                    includeCode &&
-                    context.exerciseId &&
-                    editor &&
-                    typeof editor.value === 'string'
-                ) {
-                    payload.code = editor.value.slice(0, 12000);
-                }
-
-                return payload;
-            })())
+            body: JSON.stringify(payload)
         });
 
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
             throw new Error(
-                data.error || 'Unable to get an AI response.'
+                (data.error || 'Unable to get an AI response.') + (data.code ? ' [' + data.code + ']' : '')
             );
         }
 
@@ -2401,6 +2492,7 @@ async function askAI() {
             button.textContent = oldButtonText;
         }
 
+        if (currentUser?.id===requestingUserId && document.getElementById('aiMembershipStatus')) void refreshAiMembership();
         input.focus();
         messages.scrollTop = messages.scrollHeight;
     }
@@ -2414,7 +2506,20 @@ if (exerciseEditor && !exerciseEditor.dataset.draftListener) {
     exerciseEditor.addEventListener('input', queueDraftSave);
 }
 // Restore the HttpOnly cookie session after every page load.
-loadCurrentSession();
+const accountLink=window.location.hash.match(/^#account-(reset|verify)=([a-f0-9]{64})$/);
+if(accountLink){
+    history.replaceState(null,'',location.pathname+location.search);
+    showAuth('', 'login');
+    document.body.classList.remove('session-checking');
+    const panel=document.createElement('div');panel.className='card';
+    const title=document.createElement('h2');title.textContent=accountLink[1]==='reset'?'Reset password':'Verify email';panel.append(title);
+    const input=document.createElement('input');input.type='password';input.autocomplete='new-password';input.placeholder='New password (8+ characters)';input.setAttribute('aria-label','New password');
+    if(accountLink[1]==='reset')panel.append(input);
+    const button=document.createElement('button');button.className='btn';button.type='button';button.textContent='Confirm';panel.append(button);
+    const status=document.createElement('p');status.setAttribute('role','status');panel.append(status);
+    document.getElementById('authForm').before(panel);
+    button.addEventListener('click',async()=>{button.disabled=true;try{const reset=accountLink[1]==='reset';const payload={token:accountLink[2]};if(reset)payload.newPassword=input.value;const r=await apiRequest(reset?'/api/auth/password/reset/confirm':'/api/auth/email/verify/confirm',{method:'POST',body:JSON.stringify(payload)});input.value='';status.textContent=r.message;button.remove();input.remove();}catch(e){status.textContent=e.message;button.disabled=false;}});
+}else loadCurrentSession();
 
 
 // Learnio CSP-compatible event handling.
@@ -2443,6 +2548,10 @@ document.addEventListener('click', function (event) {
 
         case 'go-exercise':
             go('exercise');
+            break;
+
+        case 'run-public':
+            runPublicTests(element);
             break;
 
         case 'run-code':
@@ -2523,6 +2632,9 @@ if (learnioQuestion) {
         }
     });
 }
+document.getElementById('courseSearch').addEventListener('submit',e=>{e.preventDefault();loadCourses();});
+document.getElementById('forgotPassword').addEventListener('click',async()=>{const email=document.getElementById('authEmail').value;try{const r=await apiRequest('/api/auth/password/reset/request',{method:'POST',body:JSON.stringify({email})});document.getElementById('authError').textContent=r.message;}catch(e){document.getElementById('authError').textContent=e.message;}});
 </script>
+
 </body>
 </html>

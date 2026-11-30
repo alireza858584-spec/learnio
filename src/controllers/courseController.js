@@ -1,4 +1,6 @@
 const db = require('../database');
+const {getCourseProgress}=require('../services/courseProgress');
+const {syncAchievements}=require('../services/learningAchievements');
 
 function requireStudent(req, res) {
     if (req.user.role !== 'student') {
@@ -53,7 +55,10 @@ function getCourses(req, res, next) {
             ORDER BY c.created_at DESC, c.title ASC
         `).all(req.user.id, req.user.id);
 
-        const result = courses.map(course => {
+        const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0,100) : '';
+        const difficulty = req.query.difficulty;
+        const language = req.query.language;
+        const result = courses.filter(c=>(!q || (c.title+' '+c.description).toLowerCase().includes(q)) && (!difficulty || c.difficulty===difficulty) && (!language || c.language===language)).map(course => {
             const total = Number(course.totalLessons) || 0;
             const completed = Number(course.completedLessons) || 0;
 
@@ -62,9 +67,7 @@ function getCourses(req, res, next) {
                 totalLessons: total,
                 completedLessons: completed,
                 isEnrolled: Boolean(course.isEnrolled),
-                progressPercent: total > 0
-                    ? Math.round((completed / total) * 100)
-                    : 0
+                ...getCourseProgress(db,req.user.id,course.id)
             };
         });
 
@@ -158,11 +161,7 @@ function getCourse(req, res, next) {
                 enrolledAt: enrollment?.enrolled_at || null,
                 totalLessons: lessons.length,
                 completedLessons,
-                progressPercent: lessons.length > 0
-                    ? Math.round(
-                        (completedLessons / lessons.length) * 100
-                    )
-                    : 0,
+                ...getCourseProgress(db,req.user.id,course.id),
                 lessons: lessons.map(lesson => {
                     const exercises = getLessonExercises.all(lesson.id).map(
                         exercise => ({
@@ -233,6 +232,7 @@ function completeLesson(req, res, next) {
             FROM course_enrollments
             WHERE user_id = ?
               AND course_id = ?
+              AND EXISTS(SELECT 1 FROM courses c WHERE c.id=course_enrollments.course_id AND c.is_published=1)
         `).get(req.user.id, courseId);
 
         if (!enrollment) {
@@ -269,6 +269,8 @@ function completeLesson(req, res, next) {
               AND lesson_id = ?
         `).get(req.user.id, lessonId);
 
+        syncAchievements(db,req.user.id);
+
         const counts = db.prepare(`
             SELECT
                 COUNT(*) AS totalLessons,
@@ -290,9 +292,7 @@ function completeLesson(req, res, next) {
             progress: {
                 totalLessons: total,
                 completedLessons: completed,
-                progressPercent: total > 0
-                    ? Math.round((completed / total) * 100)
-                    : 0
+                ...getCourseProgress(db,req.user.id,courseId)
             }
         });
     } catch (error) {

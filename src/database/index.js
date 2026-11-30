@@ -234,6 +234,8 @@ db.exec(`
     CREATE INDEX IF NOT EXISTS idx_lesson_progress_user
     ON user_lesson_progress(user_id);
 `);
+require('./migrations').migrate(db);
+
 const seed = db.transaction(() => {
     db.prepare(`
         INSERT OR IGNORE INTO courses (
@@ -254,6 +256,18 @@ const seed = db.transaction(() => {
         'python',
         'beginner'
     );
+
+    if (!db.prepare('SELECT 1 FROM lessons WHERE course_id=? LIMIT 1').get('course-python-fundamentals')) {
+        const insertLesson=db.prepare('INSERT OR IGNORE INTO lessons(id,course_id,title,content,position) VALUES (?,?,?,?,?)');
+        const lessons=[
+            ['introduction','Introduction to Python','Python executes instructions from top to bottom. Use print() to display a value.\n\nprint("Hello, Python!")'],
+            ['variables','Variables','A variable names a value. Python determines the type from that value.\n\nname = "Ada"\nage = 20\nprint(name, age)'],
+            ['operators','Operators','Use +, -, *, and / to perform arithmetic. Functions can return a computed result.\n\ndef add_numbers(a, b):\n    return a + b'],
+            ['conditionals','Conditionals','Use if and else to select a branch depending on a Boolean expression.\n\nif age >= 18:\n    print("Adult")\nelse:\n    print("Minor")'],
+            ['loops','Loops','Use a for loop to repeat work over values in an iterable.\n\nfor i in range(3):\n    print(i)']
+        ];
+        lessons.forEach(([slug,title,content],i)=>insertLesson.run('seed-lesson-'+slug,'course-python-fundamentals',title,content,i+1));
+    }
 
     db.prepare(`
         INSERT OR IGNORE INTO exercises (
@@ -311,5 +325,6 @@ const seed = db.transaction(() => {
 });
 
 seed();
+require('./seedCourseExercises').seedCourseExercises(db);
 
 module.exports = db;

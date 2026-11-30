@@ -1,0 +1,3 @@
+# Learnio scope and priorities
+
+Website only. Primary learning journey: learn, practice, receive feedback, improve, build projects and track progress. Student, instructor and administrator roles. Academic scope is distinct from future commercial scope; the original approved Must/Should/Won't document was not supplied. Proposed MVP: Python, browser practice, authenticated learning, automated grading and real progress. Should: AI support, instructor classes and assignments, discovery, account management. Later: multi-language sandboxes, timed exams, comprehensive project workflows, persisted achievements/challenges, commercial subscriptions and payments. A feature is complete only after its end-to-end acceptance tests pass. See PROJECT_ROADMAP.md for current gates.

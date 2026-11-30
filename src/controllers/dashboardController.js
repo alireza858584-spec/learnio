@@ -1,4 +1,5 @@
 const db = require('../database');
+const {getCourseProgress}=require('../services/courseProgress');
 
 function getDashboard(req, res, next) {
     try {
@@ -34,80 +35,21 @@ function getDashboard(req, res, next) {
                         ON lp.lesson_id = l.id
                         AND lp.user_id = ?
                     WHERE l.course_id = c.id
-                ) AS completed_lessons,
-
-                (
-                    SELECT COUNT(DISTINCT e.id)
-                    FROM exercises e
-                    WHERE e.course_id = c.id
-                        AND e.is_published = 1
-                ) AS total_exercises,
-
-                (
-                    SELECT COUNT(DISTINCT e.id)
-                    FROM exercises e
-                    INNER JOIN user_exercise_progress p
-                        ON p.exercise_id = e.id
-                        AND p.user_id = ?
-                        AND p.completed_at IS NOT NULL
-                    WHERE e.course_id = c.id
-                        AND e.is_published = 1
-                ) AS completed_exercises,
-
-                (
-                    SELECT COUNT(DISTINCT e.id)
-                    FROM exercises e
-                    INNER JOIN user_exercise_progress p
-                        ON p.exercise_id = e.id
-                        AND p.user_id = ?
-                        AND COALESCE(p.attempts, 0) > 0
-                    WHERE e.course_id = c.id
-                        AND e.is_published = 1
-                ) AS attempted_exercises
+                ) AS completed_lessons
 
             FROM courses c
             WHERE c.is_published = 1
             ORDER BY c.created_at DESC, c.title ASC
         `).all(
-            req.user.id,
-            req.user.id,
             req.user.id
         );
 
         const courses = courseRows.map(course => {
             const totalLessons = Number(course.total_lessons) || 0;
             const completedLessons = Number(course.completed_lessons) || 0;
-            const totalExercises = Number(course.total_exercises) || 0;
-            const completedExercises = Number(course.completed_exercises) || 0;
-            const attemptedExercises = Number(course.attempted_exercises) || 0;
-
-            let status = 'not_started';
-
-            if (totalLessons > 0 && completedLessons >= totalLessons) {
-                status = 'completed';
-            } else if (completedLessons > 0 || attemptedExercises > 0) {
-                status = 'in_progress';
-            }
-
-            return {
-                id: course.id,
-                title: course.title,
-                language: course.language,
-                difficulty: course.difficulty,
-
-                totalLessons,
-                completedLessons,
-
-                totalExercises,
-                completedExercises,
-                attemptedExercises,
-
-                progressPercent: totalLessons > 0
-                    ? Math.round((completedLessons / totalLessons) * 100)
-                    : 0,
-
-                status
-            };
+            const progress = getCourseProgress(db,req.user.id,course.id);
+            return {id:course.id,title:course.title,language:course.language,difficulty:course.difficulty,
+                totalLessons,completedLessons,...progress};
         });
 
         const exerciseStats = db.prepare(`

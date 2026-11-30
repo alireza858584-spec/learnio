@@ -1,6 +1,7 @@
 const { randomUUID } = require('crypto');
 
 const db = require('../database');
+const {syncAchievements}=require('../services/learningAchievements');
 const { gradeSubmission } = require('../services/gradingService');
 
 const MAX_FAILED_ATTEMPTS = 3;
@@ -15,6 +16,7 @@ function getExercise(req, res, next) {
                 e.title,
                 e.description,
                 e.language,
+                e.activity_type,
                 e.function_name,
                 e.starter_code,
                 e.xp_reward,
@@ -28,6 +30,7 @@ function getExercise(req, res, next) {
             FROM exercises e
             WHERE e.id = ?
             AND e.is_published = 1
+            AND EXISTS (SELECT 1 FROM courses c WHERE c.id = e.course_id AND c.is_published = 1)
         `).get(req.params.id);
 
         if (!exercise) {
@@ -55,9 +58,13 @@ function getExercise(req, res, next) {
             FROM exercise_submissions
             WHERE user_id = ?
             AND exercise_id = ?
-            AND status IN ('failed', 'error', 'timeout')
+            AND infrastructure_error=0 AND status IN ('failed', 'error', 'timeout')
         `).get(req.user.id, exercise.id).count;
 
+        if (['choice','output'].includes(exercise.activity_type)) {
+            const q=db.prepare('SELECT options_json FROM exercise_questions WHERE exercise_id=?').get(exercise.id);
+            exercise.options=q?JSON.parse(q.options_json):[];
+        }
         res.json({
             exercise,
             draft_code: draft ? draft.source_code : null,
@@ -99,6 +106,7 @@ function saveExerciseDraft(req, res, next) {
             FROM exercises
             WHERE id = ?
             AND is_published = 1
+            AND EXISTS (SELECT 1 FROM courses c WHERE c.id = exercises.course_id AND c.is_published = 1)
         `).get(req.params.id);
 
         if (!exercise) {
@@ -164,6 +172,7 @@ async function submitExercise(req, res, next) {
                 id,
                 title,
                 language,
+                activity_type,
                 function_name,
                 xp_reward,
                 time_limit_ms,
@@ -171,6 +180,7 @@ async function submitExercise(req, res, next) {
             FROM exercises
             WHERE id = ?
             AND is_published = 1
+            AND EXISTS (SELECT 1 FROM courses c WHERE c.id = exercises.course_id AND c.is_published = 1)
         `).get(req.params.id);
 
         if (!exercise) {
@@ -194,18 +204,22 @@ async function submitExercise(req, res, next) {
             });
         }
 
-        if (exercise.language !== 'python') {
+        if (!['choice','output'].includes(exercise.activity_type) && exercise.language !== 'python') {
             return res.status(400).json({
                 error: 'This exercise language is not supported yet.'
             });
         }
 
-        if (!exercise.function_name) {
+        if (!['choice','output'].includes(exercise.activity_type) && !exercise.function_name) {
             return res.status(500).json({
                 error: 'Exercise configuration is incomplete.'
             });
         }
 
+        // Prevent overlapping requests for the same learner and exercise.
+        if (db.prepare("SELECT 1 FROM exercise_submissions WHERE user_id=? AND exercise_id=? AND status='running'").get(req.user.id, exercise.id)) {
+            return res.status(429).json({error:'A submission is already running.'});
+        }
         submissionId = randomUUID();
 
         const startSubmission = db.transaction(() => {
@@ -214,7 +228,7 @@ async function submitExercise(req, res, next) {
                 FROM exercise_submissions
                 WHERE user_id = ?
                 AND exercise_id = ?
-                AND status IN (
+                AND infrastructure_error=0 AND status IN (
                     'failed',
                     'error',
                     'timeout',
@@ -300,12 +314,15 @@ async function submitExercise(req, res, next) {
 
             if (grading.status === 'passed' && !progress.completed_at) {
                 xpAwarded = exercise.xp_reward;
+                const entry = db.prepare('INSERT OR IGNORE INTO xp_ledger(user_id,source_key,amount) VALUES (?,?,?)').run(req.user.id, 'exercise:' + exercise.id, xpAwarded);
+                if (!entry.changes) xpAwarded = 0;
 
                 db.prepare(`
                     UPDATE users
-                    SET xp = xp + ?
+                    SET xp = xp + ?, level = 1 + CAST((xp + ?) / 1000 AS INTEGER)
                     WHERE id = ?
                 `).run(
+                    xpAwarded,
                     xpAwarded,
                     req.user.id
                 );
@@ -356,6 +373,8 @@ async function submitExercise(req, res, next) {
                 submissionId
             );
 
+            if (grading.status === 'passed') syncAchievements(db,req.user.id);
+
             const updatedUser = db.prepare(`
                 SELECT xp, level
                 FROM users
@@ -377,7 +396,7 @@ async function submitExercise(req, res, next) {
                 FROM exercise_submissions
                 WHERE user_id = ?
                 AND exercise_id = ?
-                AND status IN ('failed', 'error', 'timeout')
+                AND infrastructure_error=0 AND status IN ('failed', 'error', 'timeout')
             `).get(
                 req.user.id,
                 exercise.id
@@ -429,14 +448,11 @@ async function submitExercise(req, res, next) {
     } catch (error) {
         if (submissionId) {
             try {
-                db.prepare(`
-                    UPDATE exercise_submissions
-                    SET
-                        status = 'error',
-                        stderr = 'An internal grading error occurred.'
-                    WHERE id = ?
-                    AND status = 'running'
-                `).run(submissionId);
+                // Infrastructure failures do not consume a student's graded attempt.
+                db.transaction(() => {
+                    const removed = db.prepare("UPDATE exercise_submissions SET status='error',infrastructure_error=1,stderr='Internal grading error. No attempt charged.' WHERE id=? AND status='running'").run(submissionId);
+                    if (removed.changes) db.prepare('UPDATE user_exercise_progress SET attempts=MAX(0,attempts-1) WHERE user_id=? AND exercise_id=?').run(req.user.id, exercise.id);
+                })();
             } catch (updateError) {
                 console.error(
                     'Could not update failed submission:',
@@ -449,7 +465,22 @@ async function submitExercise(req, res, next) {
     }
 }
 
+async function runExercise(req, res, next) {
+    try {
+        if (req.user.role !== 'student') return res.status(403).json({error:'Only students can run exercises.'});
+        const code = req.body?.code;
+        if (typeof code !== 'string' || !code.trim() || code.length > 20000) return res.status(400).json({error:'Invalid source code.'});
+        const exercise = db.prepare(`SELECT e.* FROM exercises e JOIN courses c ON c.id=e.course_id WHERE e.id=? AND e.is_published=1 AND c.is_published=1`).get(req.params.id);
+        if (!exercise) return res.status(404).json({error:'Exercise not found.'});
+        if (['choice','output'].includes(exercise.activity_type) || exercise.language !== 'python' || !exercise.function_name) return res.status(400).json({error:'Unsupported exercise.'});
+        if (!db.prepare('SELECT 1 FROM exercise_test_cases WHERE exercise_id=? AND is_hidden=0').get(exercise.id)) return res.status(409).json({error:'No public tests configured.'});
+        const g = await gradeSubmission(exercise, code, {publicOnly:true});
+        res.json({status:g.status, testsPassed:g.passed,totalTests:g.total,publicResults:g.publicResults,executionMs:g.executionMs,stdout:g.stdout,stderr:g.stderr});
+    } catch (error) { next(error); }
+}
+
 module.exports = {
+    runExercise,
     getExercise,
     saveExerciseDraft,
     submitExercise

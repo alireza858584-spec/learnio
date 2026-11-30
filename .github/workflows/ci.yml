@@ -1,0 +1,23 @@
+name: Learnio verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: docker build -t learnio-python-sandbox:1.0 sandbox/python
+      - run: npm run test:docker:runner
+      - run: npm run test:docker:security
+      - run: npm run test:docker:isolation
+      - run: npm run test:docker:protocol
+      - run: DATABASE_PATH="$RUNNER_TEMP/learnio-grading.db" npm run test:docker:grading
+      - run: npm audit --omit=dev

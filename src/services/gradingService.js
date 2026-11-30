@@ -3,13 +3,21 @@ const { isDeepStrictEqual } = require('node:util');
 const db = require('../database');
 const { runPythonBatch } = require('./pythonRunner');
 
-async function gradeSubmission(exercise, sourceCode) {
+async function gradeSubmission(exercise, sourceCode, { publicOnly = false } = {}) {
+    if (['choice','output'].includes(exercise.activity_type)) {
+        if(publicOnly)throw Object.assign(new Error('Public runs are not supported for questions.'),{status:400});
+        const question=db.prepare('SELECT answer_json FROM exercise_questions WHERE exercise_id=?').get(exercise.id);
+        if(!question)throw new Error('Question is not configured.');
+        const answer=JSON.parse(question.answer_json);
+        const passed=typeof answer==='string'&&sourceCode.trim()===answer;
+        return {status:passed?'passed':'failed',passed:Number(passed),total:1,publicResults:[],hiddenPassed:Number(passed),hiddenTotal:1,executionMs:0,stdout:'',stderr:''};
+    }
     const testCases = db.prepare(`
         SELECT id, input_json, expected_json, is_hidden, position
         FROM exercise_test_cases
-        WHERE exercise_id = ?
+        WHERE exercise_id = ? AND (? = 0 OR is_hidden = 0)
         ORDER BY position ASC, id ASC
-    `).all(exercise.id);
+    `).all(exercise.id, Number(publicOnly));
 
     if (!testCases.length) {
         throw new Error('This exercise has no test cases configured.');
@@ -55,7 +63,7 @@ async function gradeSubmission(exercise, sourceCode) {
             };
         }
 
-        throw new Error(batch.stderr || 'Python sandbox execution failed.');
+        throw Object.assign(new Error('Python sandbox execution is unavailable.'), { status: 503 });
     }
 
     let passed = 0;

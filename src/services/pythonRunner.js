@@ -2,7 +2,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { randomUUID } = require('crypto');
-const { spawn, execFileSync } = require('child_process');
+const { spawn, execFile } = require('child_process');
+const { promisify } = require('node:util');
+const execFileAsync=promisify(execFile);
 
 const IMAGE = process.env.PYTHON_SANDBOX_IMAGE || 'learnio-python-sandbox:1.0';
 
@@ -11,6 +13,29 @@ const MAX_OUTPUT_LENGTH = 10000;
 const MAX_DOCKER_OUTPUT = 65536;
 const MAX_TEST_CASES = 25;
 const MAX_BATCH_DURATION_MS = 90000;
+const MAX_INPUT_BYTES = 16384;
+const MAX_CONCURRENT_BATCHES = 2;
+let activeBatches = 0;
+
+function parseSandboxResult(stdout) {
+    const marker = '__LEARNIO_BATCH_RESULT_91a7d2__';
+    // The entire response is untrusted. A marker printed in student output
+    // must never replace an earlier response or assert a grade.
+    const line = stdout.trim();
+    if (!line.startsWith(marker) || line.includes('\n')) {
+        throw new Error('Invalid sandbox response framing.');
+    }
+    const payload = JSON.parse(line.slice(marker.length));
+    const item = payload?.results?.[0];
+    if (payload?.ok !== true || !Array.isArray(payload.results) || payload.results.length !== 1 ||
+        !item || typeof item.ok !== 'boolean' || typeof item.timed_out !== 'boolean' ||
+        (item.ok && item.timed_out) || !Object.hasOwn(item, 'result') ||
+        typeof item.stdout !== 'string' || typeof item.stderr !== 'string') {
+        throw new Error('Invalid sandbox response schema.');
+    }
+    return item;
+}
+
 
 const DOCKER_STARTUP_ALLOWANCE_MS = 25000;
 const DOCKER_SHUTDOWN_GRACE_MS = 5000;
@@ -53,7 +78,7 @@ function validateOptions(options) {
         try {
             const serialized = JSON.stringify(testCase.args);
 
-            if (serialized === undefined) {
+            if (serialized === undefined || Buffer.byteLength(serialized) > MAX_INPUT_BYTES) {
                 throw new Error('Invalid JSON.');
             }
 
@@ -314,10 +339,12 @@ function runDocker(args, timeoutMs, containerName, maxOutput = MAX_DOCKER_OUTPUT
             requestContainerStop();
         }, timeoutMs);
 
+        child.stdout.setEncoding('utf8');
+        child.stderr.setEncoding('utf8');
         child.stdout.on('data', chunk => {
             if (settled) return;
 
-            stdout += chunk.toString('utf8');
+            stdout = (stdout + chunk.toString('utf8')).slice(0, maxOutput + 1);
 
             if (stdout.length > maxOutput) {
                 outputLimitExceeded = true;
@@ -328,7 +355,7 @@ function runDocker(args, timeoutMs, containerName, maxOutput = MAX_DOCKER_OUTPUT
         child.stderr.on('data', chunk => {
             if (settled) return;
 
-            stderr += chunk.toString('utf8');
+            stderr = (stderr + chunk.toString('utf8')).slice(0, maxOutput + 1);
 
             if (stderr.length > maxOutput) {
                 outputLimitExceeded = true;
@@ -360,6 +387,16 @@ function runDocker(args, timeoutMs, containerName, maxOutput = MAX_DOCKER_OUTPUT
 
 async function runPythonBatch(options) {
     const config = validateOptions(options);
+    if(process.env.NODE_ENV==='production' && process.env.ENABLE_PUBLIC_SANDBOX!=='true') throw Object.assign(new Error('Public code execution disabled pending security verification.'),{status:503});
+    if (activeBatches >= MAX_CONCURRENT_BATCHES) {
+        throw Object.assign(new Error('Sandbox is busy. Try again shortly.'), { status: 503 });
+    }
+    activeBatches++;
+    try { return await executeBatch(config); }
+    finally { activeBatches--; }
+}
+
+async function executeBatch(config) {
     const startedAt = Date.now();
 
     const results = [];
@@ -404,18 +441,21 @@ async function runPythonBatch(options) {
         );
 
         try {
+            // Docker runs as an unrelated UID on Linux. The workspace contains only
+            // this submission and one test input. Use a dedicated execution host.
+            fs.chmodSync(workspace, 0o755);
             const wrapperPath = path.join(workspace, 'main.py');
             const studentPath = path.join(workspace, 'student.py');
             const inputPath = path.join(workspace, 'input.json');
 
             fs.writeFileSync(wrapperPath, createPythonWrapper(), {
                 encoding: 'utf8',
-                mode: 0o600
+                mode: 0o444
             });
 
             fs.writeFileSync(studentPath, config.code, {
                 encoding: 'utf8',
-                mode: 0o600
+                mode: 0o444
             });
 
             // Only the current test's arguments are mounted into this
@@ -426,7 +466,7 @@ async function runPythonBatch(options) {
                 JSON.stringify([testCase]),
                 {
                     encoding: 'utf8',
-                    mode: 0o600
+                    mode: 0o444
                 }
             );
 
@@ -434,13 +474,15 @@ async function runPythonBatch(options) {
                 'run',
                 '--rm',
                 '--name', containerName,
+                '--label', 'learnio.sandbox=true',
+                '--pull', 'never',
                 '--network', 'none',
                 '--memory', `${config.memoryLimitMb}m`,
                 '--memory-swap', `${config.memoryLimitMb}m`,
                 '--cpus', '0.5',
                 '--pids-limit', '64',
                 '--read-only',
-                '--tmpfs', '/tmp:rw,noexec,nosuid,size=16m',
+                '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=16m',
                 '--cap-drop', 'ALL',
                 '--security-opt', 'no-new-privileges',
                 '--user', '10001:10001',
@@ -510,56 +552,17 @@ async function runPythonBatch(options) {
                 };
             }
 
-            const marker = '__LEARNIO_BATCH_RESULT_91a7d2__';
-            const markerIndex = dockerResult.stdout.lastIndexOf(marker);
-
-            if (dockerResult.exitCode !== 0 || markerIndex === -1) {
-                return {
-                    success: false,
-                    timedOut: false,
-                    results: [],
-                    executionMs: Date.now() - startedAt,
-                    stderr: dockerResult.stderr.slice(0, MAX_OUTPUT_LENGTH) ||
-                        'Python sandbox failed to execute.'
-                };
-            }
-
-            const jsonLine = dockerResult.stdout
-                .slice(markerIndex + marker.length)
-                .split(/\r?\n/, 1)[0];
-
-            let payload;
-
+            let result;
             try {
-                payload = JSON.parse(jsonLine);
+                if (dockerResult.exitCode !== 0) throw new Error('Sandbox failed.');
+                result = parseSandboxResult(dockerResult.stdout);
             } catch {
                 return {
-                    success: false,
-                    timedOut: false,
-                    results: [],
+                    success: false, timedOut: false, results: [],
                     executionMs: Date.now() - startedAt,
-                    stderr: 'Invalid response from Python sandbox.'
+                    stderr: 'Sandbox execution failed or returned an invalid result.'
                 };
             }
-
-            if (
-                !payload.ok ||
-                !Array.isArray(payload.results) ||
-                payload.results.length !== 1
-            ) {
-                return {
-                    success: false,
-                    timedOut: false,
-                    results: [],
-                    executionMs: Date.now() - startedAt,
-                    stderr: String(
-                        payload.error ||
-                        'Python sandbox returned an invalid result.'
-                    ).slice(0, MAX_OUTPUT_LENGTH)
-                };
-            }
-
-            const result = payload.results[0];
 
             results.push({
                 success: result.ok === true,
@@ -567,7 +570,7 @@ async function runPythonBatch(options) {
                 result: result.result,
                 stdout: String(result.stdout || '').slice(0, MAX_OUTPUT_LENGTH),
                 stderr: String(result.stderr || '').slice(0, MAX_OUTPUT_LENGTH),
-                executionMs: Number(result.execution_ms) || 0
+                executionMs: Date.now() - startedAt
             });
 
             if (result.timed_out === true) {
@@ -595,10 +598,9 @@ async function runPythonBatch(options) {
 
         } finally {
             try {
-                execFileSync('docker', ['rm', '-f', containerName], {
+                await execFileAsync('docker', ['rm', '-f', containerName], {
                     windowsHide: true,
-                    stdio: 'ignore',
-                    timeout: DOCKER_SHUTDOWN_GRACE_MS
+                    timeout: DOCKER_SHUTDOWN_GRACE_MS, maxBuffer: 65536
                 });
             } catch {
                 // Container may already have been removed by --rm.
@@ -659,5 +661,6 @@ async function runPython(options) {
 
 module.exports = {
     runPython,
-    runPythonBatch
+    runPythonBatch,
+    parseSandboxResult
 };

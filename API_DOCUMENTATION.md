@@ -19,7 +19,7 @@ http://localhost:5000/api
 - JWT-based authentication
 - HttpOnly authentication cookies
 - Docker-based Python execution
-- Groq API for AI tutoring
+- Local Ollama API for AI tutoring
 
 ### General conventions
 
@@ -609,7 +609,7 @@ Rate limit:
 
 `POST /api/ai/chat`
 
-Sends a question to Learnio AI Tutor using the configured Groq API.
+Sends a question to Learnio AI Tutor using the local Ollama API.
 
 Authentication: Required.
 
@@ -817,7 +817,7 @@ Current limitations and distinctions:
 - Public registration creates student accounts only.
 - Instructor and administrator management workflows are not documented as completed APIs.
 - No dedicated automated API test suite is currently configured.
-- AI responses depend on a valid Groq API configuration.
+- AI responses depend on a running local Ollama instance with the configured model.
 - Python execution depends on Docker and the configured sandbox image.
 - API responses shown in this document are illustrative examples; actual values depend on database content and execution results.
 
@@ -829,3 +829,18 @@ Current limitations and distinctions:
 - `ARCHITECTURE.md` — System architecture and component design.
 - `DEVELOPMENT_HISTORY.md` — Reconstructed development milestones and surviving backup evidence.
 - `API_DOCUMENTATION.md` — API endpoints, request formats, responses, and authentication.
+
+## Integrated candidate additions (supersedes older descriptions where overlapping)
+- Auth: PATCH /api/auth/profile; POST /api/auth/password; POST /api/auth/password/reset/request and /confirm; POST /api/auth/email/verify/request and /confirm. Real email requires delivery configuration. Logout revokes the persisted session.
+- Exercises: POST /api/exercises/:id/run runs only public cases, no graded attempt or XP. GET includes activity_type and question options (not private answer). Submit handles code/project and exact-text choice/output questions.
+- Courses: GET /api/courses accepts q, difficulty, language.
+- Platform prefix /api/platform: GET /learning, /projects, /notifications, /entitlements; POST /notifications/:id/read. Student POST /classrooms/join, GET /assignments, POST /assignments/:id/submit.
+- Instructor/admin (classroom owner): GET/POST /classrooms, GET /classrooms/:id, POST /classrooms/:id/assignments, GET /classrooms/:id/assignments/:assignmentId/submissions, PUT /classrooms/:id/assignments/:assignmentId/feedback.
+- Course author: GET/POST /author/courses, PATCH /author/courses/:id, POST /author/courses/:id/lessons, /exercises and /questions. Admin may edit any course; instructors only their own.
+- Admin: GET /admin/overview, /admin/users?offset=0; PATCH /admin/users/:id; PUT /admin/users/:id/entitlements. No payment endpoint is enabled. Source schemas in platformRoutes.js define precise request bodies and validation.
+
+### Course progress, achievements and membership
+Course list, detail, completion response and dashboard expose `totalExercises`, `completedExercises`, `attemptedExercises`, `progressPercent` and `status` for published lesson-linked non-project exercises only. `/api/platform/learning` exposes persistent achievements with descriptions, progress, target and `unlockedAt`. `/api/platform/membership` returns the current plan, expiry, daily reply quotas, usage and remaining replies. Admin-only `GET` and `PUT /api/platform/admin/users/:id/membership` read/change access; PUT accepts `{plan:"free"}` or `{plan:"premium",days:30}` (1–365 days). Payments are disabled. UTC daily quota.
+
+### Premium-only AI and seed repair
+Free accounts have zero AI replies, even if a legacy AI_FREE_DAILY_LIMIT is configured. POST /api/ai/chat returns 403 with AI_PREMIUM_REQUIRED before calling Ollama; active Premium is limited by AI_PREMIUM_DAILY_LIMIT (default 100). Existing personal chat history remains readable. Membership includes aiEnabled. Built-in Python lesson exercises are restored idempotently on startup when missing and when their known lesson exists; existing activities are never overwritten.

@@ -1,5 +1,7 @@
-const Groq = require('groq-sdk');
+const {getProvider,classifyProviderError}=require('../services/aiProvider');
+const pendingUsers=new Set();
 const db = require('../database');
+const {getMembership}=require('../services/membership');
 
 const MAX_QUESTION_LENGTH = 4000;
 const MAX_CODE_LENGTH = 12000;
@@ -155,13 +157,14 @@ function getStudentContext(userId, context) {
 }
 
 async function chat(req, res) {
+    const userId=req.user.id;
+    if(pendingUsers.has(userId))return res.status(429).json({error:'An AI request is already running.'});
+    pendingUsers.add(userId);
     try {
-        if (!process.env.GROQ_API_KEY) {
-            return res.status(503).json({
-                error: 'The AI service is not configured.'
-            });
-        }
-
+        let membership;
+        try {membership=getMembership(db,userId);} catch(error){if(error.status===503)return res.status(503).json({error:error.message});throw error;}
+        if(!membership.aiEnabled)return res.status(403).json({error:'AI Tutor requires an active Premium membership.',code:'AI_PREMIUM_REQUIRED'});
+        if(membership.remaining===0)return res.status(429).json({error:'Daily AI limit reached.'});
         const body = req.body || {};
         const question = body.message;
 
@@ -188,7 +191,13 @@ async function chat(req, res) {
             });
         }
 
-        const studentContext = getStudentContext(req.user.id, context);
+        let studentContext;
+        try {
+            studentContext = getStudentContext(req.user.id, context);
+        } catch (error) {
+            if ([400,403,404].includes(error.status)) return res.status(error.status).json({error:error.message,code:'AI_CONTEXT_INVALID'});
+            throw error;
+        }
 
         let currentCode = '';
 
@@ -232,15 +241,14 @@ async function chat(req, res) {
             LIMIT ?
         `).all(req.user.id, MAX_HISTORY_MESSAGES).reverse();
 
-        const groq = new Groq({
-            apiKey: process.env.GROQ_API_KEY,
-            timeout: 30000,
-            maxRetries: 1
-        });
 
-        const completion = await groq.chat.completions.create({
-            model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
-            messages: [
+        let provider;
+        try { provider=getProvider(); } catch (error) {
+            if(error.status===503) return res.status(503).json({error:error.message,code:'AI_CONFIG_INVALID'});
+            throw error;
+        }
+        let completion;
+        try { completion = await provider.complete([
                 {
                     role: 'system',
                     content: [
@@ -269,9 +277,12 @@ async function chat(req, res) {
                     role: 'user',
                     content: userMessage
                 }
-            ],
-            max_completion_tokens: 1200
-        });
+            ]);
+        } catch (error) {
+            const failure=classifyProviderError(error);
+            console.error('Learnio AI provider error:',failure.code,'HTTP',Number(error.status)||'none');
+            return res.status(failure.status).json({error:failure.message,code:failure.code});
+        }
 
         const answer = completion.choices?.[0]?.message?.content;
 
@@ -304,29 +315,25 @@ async function chat(req, res) {
         });
 
         saveMessages();
+        const usage=completion.usage;
+        db.prepare('INSERT INTO ai_usage(user_id,model,prompt_tokens,completion_tokens) VALUES (?,?,?,?)').run(userId,provider.model,Number.isSafeInteger(usage?.prompt_tokens)?usage.prompt_tokens:0,Number.isSafeInteger(usage?.completion_tokens)?usage.completion_tokens:0);
 
         return res.json({
             answer: answer.trim(),
-            model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
+            model: provider.model
         });
 
     } catch (error) {
-        if (error.status && error.status < 500) {
-            return res.status(error.status).json({
-                error: error.message
-            });
-        }
-
         console.error(
             'Learnio AI error:',
             error.status || '',
-            error.message || 'Unknown error'
+            error.name || 'Unknown error'
         );
 
         return res.status(502).json({
             error: 'The AI assistant is temporarily unavailable. Please try again.'
         });
-    }
+    } finally { pendingUsers.delete(userId); }
 }
 
 async function history(req, res) {

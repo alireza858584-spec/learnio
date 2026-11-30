@@ -1,0 +1,71 @@
+// Forward-only, transactional schema upgrades. Never drop learner data.
+const migrations = [
+    { version: 1, up(db) {
+        db.exec(`
+            ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active' CHECK(account_status IN ('active','disabled'));
+            ALTER TABLE users ADD COLUMN email_verified_at TEXT;
+            CREATE TABLE sessions (id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
+            CREATE INDEX sessions_user ON sessions(user_id);
+            CREATE TABLE account_tokens (hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,purpose TEXT NOT NULL CHECK(purpose IN ('verify','reset')),expires_at INTEGER NOT NULL);
+            CREATE TABLE audit_events (id INTEGER PRIMARY KEY, actor_id TEXT REFERENCES users(id) ON DELETE SET NULL, action TEXT NOT NULL, target_id TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE ai_usage (id INTEGER PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, model TEXT NOT NULL, prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE INDEX ai_usage_user_date ON ai_usage(user_id,created_at);
+            CREATE TABLE xp_ledger (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, source_key TEXT NOT NULL, amount INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,source_key));
+            INSERT INTO xp_ledger(user_id,source_key,amount) SELECT id,'opening-balance',xp FROM users WHERE xp<>0;
+            UPDATE users SET level=1+CAST(xp/1000 AS INTEGER);
+            CREATE TABLE classrooms (id TEXT PRIMARY KEY, instructor_id TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL, join_code TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE classroom_members (classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(classroom_id,student_id));
+            CREATE TABLE assignments (id TEXT PRIMARY KEY, classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE, exercise_id TEXT NOT NULL REFERENCES exercises(id), title TEXT NOT NULL, due_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE assignment_reviews (assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, feedback TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(assignment_id,student_id));
+            CREATE TABLE notifications (id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_at TEXT);
+            CREATE INDEX notifications_user ON notifications(user_id,created_at);
+            CREATE TABLE course_owners (course_id TEXT PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE, owner_id TEXT NOT NULL REFERENCES users(id));
+        `);
+    } },
+    {version:2,up(db){db.exec(`
+        ALTER TABLE exercises ADD COLUMN activity_type TEXT NOT NULL DEFAULT 'code' CHECK(activity_type IN ('code','project','choice','output'));
+        CREATE TABLE exercise_questions(exercise_id TEXT PRIMARY KEY REFERENCES exercises(id) ON DELETE CASCADE, options_json TEXT NOT NULL, answer_json TEXT NOT NULL);
+        CREATE TABLE assignment_submissions(id TEXT PRIMARY KEY, assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, source_code TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('running','passed','failed','error','timeout')),score INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE INDEX assignment_submissions_lookup ON assignment_submissions(assignment_id,student_id,created_at);
+        CREATE TABLE entitlements(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, feature TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(user_id,feature));
+    `);}},
+    {version:3,up(db){db.exec(`
+        ALTER TABLE exercise_submissions ADD COLUMN infrastructure_error INTEGER NOT NULL DEFAULT 0 CHECK(infrastructure_error IN (0,1));
+        ALTER TABLE assignment_submissions ADD COLUMN infrastructure_error INTEGER NOT NULL DEFAULT 0 CHECK(infrastructure_error IN (0,1));
+    `);}},
+    {version:4,up(db){
+        // Preserve historical duplicates and all related submissions. Reject new duplicates.
+        for (const [table, scope, label] of [
+            ['classrooms','instructor_id','classroom'],
+            ['assignments','classroom_id','assignment'],
+            ['exercises','course_id','activity']
+        ]) {
+            db.exec(`
+                CREATE INDEX ${table}_title_scope ON ${table}(${scope}, lower(trim(title)));
+                CREATE TRIGGER ${table}_title_insert BEFORE INSERT ON ${table}
+                WHEN NOT EXISTS (SELECT 1 FROM ${table} WHERE id=NEW.id)
+                  AND EXISTS (SELECT 1 FROM ${table} WHERE ${scope}=NEW.${scope} AND lower(trim(title))=lower(trim(NEW.title)))
+                BEGIN SELECT RAISE(ABORT, 'learnio_duplicate_${label}'); END;
+                CREATE TRIGGER ${table}_title_update BEFORE UPDATE OF title,${scope} ON ${table}
+                WHEN (OLD.${scope}<>NEW.${scope} OR lower(trim(OLD.title))<>lower(trim(NEW.title)))
+                  AND EXISTS (SELECT 1 FROM ${table} WHERE id<>OLD.id AND ${scope}=NEW.${scope} AND lower(trim(title))=lower(trim(NEW.title)))
+                BEGIN SELECT RAISE(ABORT, 'learnio_duplicate_${label}'); END;
+            `);
+        }
+    }},
+    {version:5,up(db){db.exec(`
+        CREATE TABLE user_achievements (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, achievement_id TEXT NOT NULL, unlocked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,achievement_id));
+    `);}}
+];
+function migrate(db) {
+    db.exec('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+    const applied = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(r=>r.version);
+    if (applied.some((v,i)=>v!==i+1 || !migrations.some(m=>m.version===v))) throw new Error('Unknown or inconsistent migration history');
+    for (const migration of migrations) {
+        if (!applied.includes(migration.version)) db.transaction(()=>{
+            migration.up(db);
+            db.prepare('INSERT INTO schema_migrations(version) VALUES (?)').run(migration.version);
+        }).immediate();
+    }
+}
+module.exports={migrate};

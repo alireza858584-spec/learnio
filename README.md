@@ -10,7 +10,7 @@ Learnio is a web-based programming learning platform. This repository contains t
 - Python function exercises with saved drafts and automated grading
 - Docker-based Python execution with network isolation and resource limits
 - Per-test-case container/workspace isolation so a submission cannot read the inputs for the other test cases in the same exercise
-- Groq-powered AI Tutor with verified course, lesson, and exercise context
+- Local Ollama-powered AI Tutor with verified course, lesson, and exercise context
 - AI requests include up to 12 recent persisted chat messages as conversation context
 - Sending the active exercise editor code requires an explicit user opt-in
 - Per-user persisted AI transcript and history endpoint
@@ -22,7 +22,7 @@ Learnio is a web-based programming learning platform. This repository contains t
 - **Frontend:** HTML, CSS, JavaScript
 - **Authentication:** JWT in an HttpOnly cookie and bcrypt password hashing
 - **Code execution:** Docker and Python 3.12
-- **AI integration:** Groq API
+- **AI integration:** Ollama local HTTP API
 - **Request validation:** Zod
 
 ## Requirements
@@ -30,7 +30,7 @@ Learnio is a web-based programming learning platform. This repository contains t
 - Node.js 22 or later
 - npm
 - Docker Desktop or a Docker Engine host
-- A Groq API key for AI Tutor functionality
+- Ollama running locally with an installed Qwen2.5 model (`ollama list`)
 
 ## Local installation
 
@@ -46,7 +46,7 @@ Learnio is a web-based programming learning platform. This repository contains t
    Copy-Item .env.example .env
    ```
 
-3. Set a unique, high-entropy `JWT_SECRET` and configure the Groq variables in `.env`.
+3. Set a unique, high-entropy `JWT_SECRET` and configure the Ollama variables in `.env`.
 
 4. Build the Python sandbox image:
 
@@ -72,8 +72,8 @@ For a non-watch local start, use `npm start`.
 | `NODE_ENV` | Runtime environment |
 | `JWT_SECRET` | High-entropy secret used to sign authentication tokens |
 | `DATABASE_PATH` | SQLite database file path |
-| `GROQ_API_KEY` | Groq API key |
-| `GROQ_MODEL` | Model identifier used by AI Tutor |
+| `OLLAMA_MODEL` | Exact installed model tag; defaults to `qwen2.5:latest` |
+| `OLLAMA_TIMEOUT_MS` | Local inference timeout; defaults to 180000 ms |
 | `PYTHON_SANDBOX_IMAGE` | Docker image used for Python execution |
 
 Never commit `.env`, database files, backups, or real credentials.
@@ -143,3 +143,10 @@ The following capabilities are part of the intended Learnio product but are not 
 - Privacy policy, terms, and other launch requirements for the selected markets
 
 This repository must not be treated as a production release until the outstanding security, product, and deployment work has been completed and verified.
+
+## Integrated development candidate
+
+See PROJECT_ROADMAP.md, TESTING.md, SECURITY.md and DEPLOYMENT.md for exact implementation status and remaining blockers. Existing accounts must sign in again after session migration. For the first admin, after registering an intended operator account, run `npm run admin:bootstrap -- "operator@example.com"` locally only if there is no existing admin. Existing admins can manage roles in the Admin panel. Account email features require a real HTTPS delivery webhook accepting `{to,purpose,link}` with bearer authorization. Payments are deliberately disabled.
+
+## Local AI Tutor
+Start Ollama, run `ollama list`, set `OLLAMA_MODEL` to the installed tag, then run `node scripts/ai-diagnostic.js`. The service must listen on loopback port 11434. No API key or provider selector is required. Remove obsolete provider settings from your private `.env`.

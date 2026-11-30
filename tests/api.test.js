@@ -1,0 +1,95 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawn}=require('node:child_process'),{once}=require('node:events'),{createHash}=require('node:crypto');
+const Database=require('better-sqlite3');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'learnio-api-'));const file=path.join(dir,'test.db');
+const net=require('node:net');
+async function freePort(){const s=net.createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const p=s.address().port;await new Promise(r=>s.close(r));return p;}
+test('real API, migrations, account permissions, grading questions, classrooms, notifications and backup',async t=>{
+    const port=await freePort(),base=`http://127.0.0.1:${port}`;
+    const child=spawn(process.execPath,['server.js'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,NODE_ENV:'test',JWT_SECRET:'test-only-secret-aaaaaaaaaaaaaaaaaaa',DATABASE_PATH:file,PORT:String(port),HOST:'127.0.0.1',OLLAMA_TIMEOUT_MS:'0',AI_FREE_DAILY_LIMIT:'20',AI_PREMIUM_DAILY_LIMIT:'100',APP_ORIGIN:base,ACCOUNT_MAIL_WEBHOOK:'',ACCOUNT_MAIL_KEY:''},stdio:['ignore','pipe','pipe']});
+    let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
+    t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
+    for(let i=0;i<100;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===99)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
+    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5]);
+    async function call(url,{method='GET',body,cookie,origin}={}){const r=await fetch(base+url,{method,headers:{...(cookie?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{}),...(origin?{origin}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
+    async function register(name){const r=await call('/api/auth/register',{method:'POST',body:{name,email:name+'@example.test',password:'test-password-123'}});assert.equal(r.status,201,JSON.stringify(r.data));return {cookie:r.cookie,id:r.data.user.id};}
+    const student=await register('student'),teacher=await register('teacher'),other=await register('other'),admin=await register('administrator');
+    db.prepare('UPDATE users SET role=? WHERE id=?').run('instructor',teacher.id);db.prepare('UPDATE users SET role=? WHERE id=?').run('instructor',other.id);db.prepare('UPDATE users SET role=? WHERE id=?').run('admin',admin.id);
+    assert.equal((await call('/api/auth/me')).status,401);assert.equal((await call('/api/platform/admin/overview',{cookie:student.cookie})).status,403);
+    assert.equal((await call('/api/auth/profile',{cookie:student.cookie,method:'PATCH',body:{name:'New Name'},origin:'https://evil.example'})).status,403);
+    assert.equal((await call('/api/auth/profile',{cookie:student.cookie,method:'PATCH',body:{name:'New Name'}})).status,200);
+    const builtIn=(await call('/api/courses/course-python-fundamentals',{cookie:student.cookie})).data.course;
+    assert.equal(builtIn.totalExercises,5);assert.equal(builtIn.lessons.filter(l=>l.exercises.length).length,5);assert.equal(builtIn.progressPercent,0);
+    assert.equal(require('../src/database/seedCourseExercises').seedCourseExercises(db),0);
+    const c=await call('/api/platform/author/courses',{cookie:teacher.cookie,method:'POST',body:{title:'Test course',slug:'test-course',description:'Practice questions',difficulty:'beginner'}});assert.equal(c.status,201,JSON.stringify(c.data));const cid=c.data.id;
+    assert.equal((await call('/api/platform/author/courses/'+cid,{cookie:other.cookie,method:'PATCH',body:{title:'No',description:'No',isPublished:true}})).status,404);
+    const project={title:'Calculator',description:'Add numbers',type:'project',functionName:'calculate',starterCode:'def calculate(a,b):\n    pass',xpReward:50,cases:[{args:[1,2],expected:3,hidden:false},{args:[3,4],expected:7,hidden:true}]};
+    const projectPath='/api/platform/author/courses/'+cid+'/exercises';
+    const projects=await Promise.all([call(projectPath,{cookie:teacher.cookie,method:'POST',body:project}),call(projectPath,{cookie:teacher.cookie,method:'POST',body:{...project,title:'  CALCULATOR  '}})]);
+    assert.deepEqual(projects.map(r=>r.status).sort(),[201,409]);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM exercises WHERE course_id=? AND lower(title)='calculator'").get(cid).n,1);
+    const q=await call('/api/platform/author/courses/'+cid+'/questions',{cookie:teacher.cookie,method:'POST',body:{title:'Choose answer',description:'2 + 2 = ?',type:'choice',options:['3','4'],answer:'4',xpReward:100}});assert.equal(q.status,201,JSON.stringify(q.data));const qid=q.data.id;
+    assert.equal((await call('/api/exercises/'+qid,{cookie:student.cookie})).status,404);
+    assert.equal((await call('/api/platform/author/courses/'+cid,{cookie:teacher.cookie,method:'PATCH',body:{title:'Test course',description:'Practice questions',isPublished:true}})).status,200);
+    const exercise=await call('/api/exercises/'+qid,{cookie:student.cookie});assert.equal(exercise.status,200);assert.deepEqual(exercise.data.exercise.options,['3','4']);assert.equal('answer_json' in exercise.data.exercise,false);
+    assert.equal((await call('/api/exercises/'+qid+'/draft',{cookie:student.cookie,method:'PUT',body:{code:'3'}})).status,200);assert.equal((await call('/api/exercises/'+qid,{cookie:student.cookie})).data.draft_code,'3');
+    const wrong=await call('/api/exercises/'+qid+'/submit',{cookie:student.cookie,method:'POST',body:{code:'3'}});assert.equal(wrong.status,200,JSON.stringify(wrong.data));assert.equal(wrong.data.status,'failed');assert.equal(wrong.data.xpAwarded,0);
+    const right=await call('/api/exercises/'+qid+'/submit',{cookie:student.cookie,method:'POST',body:{code:'4'}});assert.equal(right.status,200,JSON.stringify(right.data));assert.equal(right.data.status,'passed');assert.equal(right.data.xpAwarded,100);
+    assert.equal((await call('/api/exercises/'+qid+'/submit',{cookie:student.cookie,method:'POST',body:{code:'4'}})).status,409);
+    assert.equal(db.prepare('SELECT SUM(amount) n FROM xp_ledger WHERE user_id=?').get(student.id).n,100);
+    const progress=await call('/api/platform/learning',{cookie:student.cookie});assert.equal(progress.data.completedExercises,1);assert.equal(progress.data.achievements.find(x=>x.title==='Code Starter').unlocked,true);
+    // Standalone questions and projects are not course progress. Lesson completion alone does not count.
+    const lesson=await call('/api/platform/author/courses/'+cid+'/lessons',{cookie:teacher.cookie,method:'POST',body:{title:'Course lesson',content:'Practice arithmetic',position:1}});assert.equal(lesson.status,201);const lid=lesson.data.id;
+    const makeQuestion=title=>call('/api/platform/author/courses/'+cid+'/questions',{cookie:teacher.cookie,method:'POST',body:{title,description:'Choose the answer',lessonId:lid,type:'choice',options:['3','4'],answer:'4',xpReward:0}});
+    const qa=await makeQuestion('Course question A'),qb=await makeQuestion('Course question B');assert.equal(qa.status,201);assert.equal(qb.status,201);
+    const dashboard=async()=> (await call('/api/dashboard',{cookie:student.cookie})).data.courses.find(c=>c.id===cid);
+    assert.equal((await dashboard()).totalExercises,2);assert.equal((await dashboard()).progressPercent,0);
+    assert.equal((await call('/api/courses/'+cid+'/enroll',{cookie:student.cookie,method:'POST'})).status,201);
+    assert.equal((await call('/api/courses/'+cid+'/lessons/'+lid+'/complete',{cookie:student.cookie,method:'POST'})).status,200);assert.equal((await dashboard()).progressPercent,0);
+    for(const [q,percent] of [[qa,50],[qb,100]]){
+        const result=await call('/api/exercises/'+q.data.id+'/submit',{cookie:student.cookie,method:'POST',body:{code:'4'}});assert.equal(result.data.status,'passed');
+        assert.equal((await dashboard()).progressPercent,percent);
+        assert.equal((await call('/api/courses/'+cid,{cookie:student.cookie})).data.course.progressPercent,percent);
+        assert.equal((await call('/api/courses',{cookie:student.cookie})).data.courses.find(c=>c.id===cid).progressPercent,percent);
+    }
+    const unlocked=progress.data.achievements.find(x=>x.id==='code-starter');assert.ok(unlocked.unlockedAt);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM user_achievements WHERE user_id=? AND achievement_id='code-starter'").get(student.id).n,1);
+    assert.equal((await call('/api/platform/learning',{cookie:student.cookie})).data.achievements.find(x=>x.id==='code-starter').unlockedAt,unlocked.unlockedAt);
+    const membershipPath='/api/platform/admin/users/'+student.id+'/membership';
+    const readPlan=async()=> (await call('/api/platform/membership',{cookie:student.cookie})).data;
+    assert.equal((await readPlan()).plan,'free');assert.equal((await readPlan()).remaining,0);assert.equal((await readPlan()).aiEnabled,false);
+    const locked=await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'Free plan cannot generate'}});assert.equal(locked.status,403);assert.equal(locked.data.code,'AI_PREMIUM_REQUIRED');
+    assert.equal((await call(membershipPath,{cookie:student.cookie,method:'PUT',body:{plan:'premium',days:30}})).status,403);
+    assert.equal((await call(membershipPath,{cookie:admin.cookie,method:'PUT',body:{plan:'premium',days:30}})).status,200);assert.equal((await readPlan()).plan,'premium');assert.equal((await readPlan()).remaining,100);assert.equal((await readPlan()).aiEnabled,true);
+    db.prepare("UPDATE entitlements SET expires_at=0 WHERE user_id=? AND feature='advanced_ai'").run(student.id);assert.equal((await readPlan()).plan,'free');
+    assert.equal((await call(membershipPath,{cookie:admin.cookie,method:'PUT',body:{plan:'free'}})).status,200);assert.equal((await readPlan()).plan,'free');
+    const usageInsert=db.prepare("INSERT INTO ai_usage(user_id,model,prompt_tokens,completion_tokens) VALUES (?,'test',1,1)");
+    for(let i=0;i<20;i++)usageInsert.run(student.id);
+    assert.equal((await readPlan()).remaining,0);
+    assert.equal((await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'quota check'}})).status,403);
+    assert.equal((await call(membershipPath,{cookie:admin.cookie,method:'PUT',body:{plan:'premium',days:30}})).status,200);
+    assert.equal((await readPlan()).remaining,80);
+    for(let i=0;i<80;i++)usageInsert.run(student.id);
+    assert.equal((await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'premium quota check'}})).status,429);
+    assert.equal((await call(membershipPath,{cookie:admin.cookie,method:'PUT',body:{plan:'free'}})).status,200);
+    db.prepare("DELETE FROM ai_usage WHERE user_id=? AND model='test'").run(student.id);
+
+    const cl=await call('/api/platform/classrooms',{cookie:teacher.cookie,method:'POST',body:{title:'Class A'}});assert.equal(cl.status,201);const classId=cl.data.id;
+    assert.equal((await call('/api/platform/classrooms',{cookie:teacher.cookie,method:'POST',body:{title:' class A '}})).status,409);
+    assert.equal((await call('/api/platform/classrooms',{cookie:other.cookie,method:'POST',body:{title:'Class A'}})).status,201);
+    assert.equal((await call('/api/platform/classrooms/'+classId,{cookie:other.cookie})).status,404);
+    assert.equal((await call('/api/platform/classrooms/join',{cookie:student.cookie,method:'POST',body:{code:cl.data.joinCode}})).status,200);
+    const assignment=await call('/api/platform/classrooms/'+classId+'/assignments',{cookie:teacher.cookie,method:'POST',body:{title:'Sum',exerciseId:'exercise-add-numbers',dueAt:new Date(Date.now()+3600000).toISOString()}});assert.equal(assignment.status,201,JSON.stringify(assignment.data));
+    assert.equal((await call('/api/platform/classrooms/'+classId+'/assignments',{cookie:teacher.cookie,method:'POST',body:{title:' SUM ',exerciseId:'exercise-add-numbers',dueAt:new Date(Date.now()+7200000).toISOString()}})).status,409);
+    assert.equal((await call('/api/platform/assignments',{cookie:student.cookie})).data.assignments.length,1);
+    assert.equal((await call('/api/platform/classrooms/'+classId+'/assignments/'+assignment.data.id+'/submissions',{cookie:other.cookie})).status,404);
+    assert.equal((await call('/api/platform/classrooms/'+classId+'/assignments/'+assignment.data.id+'/feedback',{cookie:teacher.cookie,method:'PUT',body:{studentId:student.id,feedback:'Keep practicing.'}})).status,200);
+    const notifications=await call('/api/platform/notifications',{cookie:student.cookie});assert.equal(notifications.data.notifications.length,2);
+    assert.equal((await call('/api/platform/notifications/'+notifications.data.notifications[0].id+'/read',{cookie:other.cookie,method:'POST'})).status,404);
+    assert.equal((await call('/api/platform/admin/users/'+student.id+'/entitlements',{cookie:admin.cookie,method:'PUT',body:{feature:'advanced_ai',expiresAt:Date.now()+3600000}})).status,200);
+    assert.equal((await call('/api/platform/entitlements',{cookie:student.cookie})).data.features.length,1);
+    const token='a'.repeat(64);db.prepare('INSERT INTO account_tokens(hash,user_id,purpose,expires_at) VALUES (?,?,?,?)').run(createHash('sha256').update(token).digest('hex'),student.id,'verify',Date.now()+60000);
+    assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,200);assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,400);
+    const unavailable=await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'hello'}});assert.equal(unavailable.status,503);assert.equal(unavailable.data.code,'AI_CONFIG_INVALID');
+    assert.equal((await call('/api/auth/logout',{cookie:student.cookie,method:'POST'})).status,200);assert.equal((await call('/api/auth/me',{cookie:student.cookie})).status,401);
+    assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,4);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
+});

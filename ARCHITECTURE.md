@@ -4,7 +4,7 @@
 
 Learnio is a web-based programming education platform designed to help students learn through structured courses, lessons, coding exercises, automated evaluation, and AI-assisted guidance.
 
-The current implementation uses a modular Express backend, SQLite database, browser-based frontend, Docker-based Python execution, and the Groq API for AI tutoring.
+The current implementation uses a modular Express backend, SQLite database, browser-based frontend, Docker-based Python execution, and the local Ollama API for AI tutoring.
 
 ## 2. Technology Stack
 
@@ -18,7 +18,7 @@ The current implementation uses a modular Express backend, SQLite database, brow
 | Input validation | Zod |
 | Code execution | Docker and Python |
 | Automated grading | Custom grading service |
-| AI integration | Groq SDK |
+| AI integration | Ollama HTTP API (Node.js fetch) |
 | Security middleware | Helmet, express-rate-limit |
 
 ## 3. Project Structure
@@ -191,7 +191,7 @@ Course progress is calculated from persisted lesson completion records.
 
 ## 10. AI Tutor and Conversation Persistence
 
-The AI tutor integrates with the Groq API through the official Groq SDK.
+The AI tutor sends chat requests exclusively to the local Ollama API at `http://127.0.0.1:11434/api/chat`, using Node.js fetch. No remote provider or API key is required.
 
 The AI controller can retrieve relevant student context from courses, lessons, and exercises before preparing a request.
 
@@ -206,10 +206,10 @@ The integration includes:
 
 Chat history is stored in `ai_chat_messages`. The application retains up to 200 recent messages per user.
 
-The API key and model configuration are supplied through environment variables:
+The local model and timeout are configured through environment variables:
 
-- GROQ_API_KEY
-- GROQ_MODEL
+- OLLAMA_MODEL
+- OLLAMA_TIMEOUT_MS
 
 Secrets must remain in local environment configuration and must not be committed to Git.
 
@@ -267,8 +267,8 @@ Important settings include:
 - PORT
 - NODE_ENV
 - DATABASE_PATH
-- GROQ_API_KEY
-- GROQ_MODEL
+- OLLAMA_MODEL
+- OLLAMA_TIMEOUT_MS
 - Python sandbox configuration, where applicable.
 
 Install dependencies:
@@ -300,7 +300,7 @@ The following distinctions are important:
 - The current frontend is a single-page HTML, CSS, and JavaScript application.
 - The backend uses SQLite rather than a separate database server.
 - Python execution depends on Docker.
-- AI tutoring depends on a valid Groq API configuration.
+- AI tutoring depends on a running local Ollama service and installed model.
 - `npm test` runs the Docker-independent Node.js validation suite. Docker-backed runner, isolation, security, and grading tests are exposed as separate npm scripts and must be run on a machine with Docker available.
 - This document does not claim that unimplemented instructor administration, course authoring, or production deployment workflows are complete.
 
@@ -308,3 +308,7 @@ The following distinctions are important:
 
 - `DEVELOPMENT_HISTORY.md` — reconstructed development milestones and surviving backup evidence.
 - `ARCHITECTURE.md` — current system structure, components, APIs, and technical design.
+
+## Integrated candidate delta
+
+Express and SQLite remain the application architecture. `src/database/migrations.js` is the forward-only upgrade layer. `platformRoutes.js` supplies role- and resource-scoped APIs; `public/platform.js` renders real-data views using text nodes. `aiProvider.js` separates the provider call from tutoring logic. `accountMail.js` defines an optional HTTPS delivery boundary. Python output remains untrusted; only the server compares it with expected results. See SECURITY.md for the remaining sandbox boundary limitations and PROJECT_ROADMAP.md for unfinished capabilities.

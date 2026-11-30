@@ -5,6 +5,7 @@ if (!process.env.JWT_SECRET ||
     throw new Error('A valid JWT_SECRET is required in .env');
 }
 
+if (process.env.NODE_ENV === 'production' && (!process.env.APP_ORIGIN?.startsWith('https://') || Buffer.byteLength(process.env.JWT_SECRET)<32)) throw new Error('Production requires HTTPS APP_ORIGIN and a strong JWT secret.');
 const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -53,6 +54,15 @@ app.use(helmet({
 
 app.use(express.json({ limit: '30kb' }));
 app.use(cookieParser());
+app.use('/api', (req,res,next)=>{
+    res.set('Cache-Control','no-store');
+    if (!['GET','HEAD','OPTIONS'].includes(req.method)) {
+        const origin=req.get('origin');
+        const allowed=process.env.APP_ORIGIN || `${req.protocol}://${req.get('host')}`;
+        if (req.get('sec-fetch-site')==='cross-site' || (origin && origin!==allowed)) return res.status(403).json({error:'Cross-origin request denied.'});
+    }
+    next();
+});
 
 app.use('/api/auth', rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -76,6 +86,7 @@ app.use('/api/exercises', exerciseRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/platform', require('./src/routes/platformRoutes'));
 app.use('/api', (req, res) => {
     res.status(404).json({ error: 'API endpoint not found' });
 });
@@ -83,14 +94,15 @@ app.use('/api', (req, res) => {
 app.use(express.static('public'));
 
 app.use((err, req, res, next) => {
-    console.error(err);
+    console.error('Request failed:', err.code || err.status || err.name);
 
     if (res.headersSent) {
         return next(err);
     }
 
-    res.status(500).json({
-        error: 'Internal server error'
+    const status = Number(err.status);
+    res.status([400,413,429,503].includes(status) ? status : 500).json({
+        error: status===503 ? 'Service temporarily unavailable. Try again.' : status===400 ? 'Invalid request.' : status===413 ? 'Request too large.' : status===429 ? 'Too many requests.' : 'Internal server error'
     });
 });
 
