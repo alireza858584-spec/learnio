@@ -181,7 +181,7 @@ router.post('/password', authenticate, async (req,res,next)=>{
             return result.changes;
         })();
         if(!changed)return res.status(409).json({error:'Password changed concurrently. Sign in again.'});
-        res.clearCookie('learnio_token',{path:'/'});
+        res.clearCookie('learnio_token',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/'});
         res.json({message:'Password changed. Sign in again.'});
     }catch(error){next(error);}
 });

@@ -1,0 +1,190 @@
+{
+  "courses": [
+    {
+      "id": "course-javascript-fundamentals",
+      "title": "JavaScript Fundamentals",
+      "slug": "javascript-fundamentals",
+      "description": "Learn JavaScript from values and variables to functions and arrays with short lessons and graded checks.",
+      "language": "javascript",
+      "difficulty": "beginner",
+      "lessons": [
+        {
+          "slug": "introduction",
+          "title": "Introduction to JavaScript",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Explain what JavaScript is used for.\n- Run a first program with console.log.\n- Declare variables with let and const.\n\nCORE CONCEPTS\n\nJavaScript is a programming language that runs in web browsers and in Node.js. A program is a list of statements executed from top to bottom. Use console.log() to display a value. Use const for a value that does not change and let for a value that changes. Avoid var in new code because it has older scoping rules.\n\nWORKED EXAMPLE\n\n```javascript\nconst course = 'Learnio';\nlet completed = 0;\ncompleted = completed + 1;\nconsole.log(course, completed);\n```\n\nEXPECTED OUTPUT\n\n```text\nLearnio 1\n```\n\nCOMMON MISTAKES\n\n- Reassigning a const variable.\n- Forgetting that JavaScript is case-sensitive.\n- Using a variable before it is declared.\n\nQUICK CHECK\n\nWhich keyword declares a value that cannot be reassigned? const.\n\nPRACTICE\n\nAnswer the question about variable declarations.",
+          "exercise": {
+            "title": "Constant Declarations",
+            "description": "Which keyword declares a variable that cannot be reassigned?",
+            "type": "choice",
+            "options": ["const", "let", "var", "static"],
+            "answer": "const",
+            "xpReward": 30
+          }
+        },
+        {
+          "slug": "types-and-operators",
+          "title": "Types and Operators",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Identify numbers, strings, booleans, null and undefined.\n- Use strict equality === and avoid loose equality ==.\n- Predict the result of mixing numbers and strings.\n\nCORE CONCEPTS\n\nJavaScript has dynamic types. typeof returns a type name as a string. The + operator adds two numbers, but if one side is a string it joins text instead. Strict equality === compares value and type without coercion. Template literals use backticks and ${} to build strings.\n\nWORKED EXAMPLE\n\n```javascript\nconst age = 20;\nconsole.log(typeof age);\nconsole.log(2 + '2');\nconsole.log(2 === '2');\nconsole.log(`Age: ${age}`);\n```\n\nEXPECTED OUTPUT\n\n```text\nnumber\n22\nfalse\nAge: 20\n```\n\nCOMMON MISTAKES\n\n- Using == and getting unexpected type conversion.\n- Expecting + to add when one operand is a string.\n- Confusing null and undefined.\n\nQUICK CHECK\n\nWhat does 2 + '2' evaluate to? The string '22'.\n\nPRACTICE\n\nPredict the output of adding a number and a string.",
+          "exercise": {
+            "title": "String Concatenation",
+            "description": "What does console.log(2 + '2') print? Enter the exact output.",
+            "type": "output",
+            "options": [],
+            "answer": "22",
+            "xpReward": 30
+          }
+        },
+        {
+          "slug": "conditionals-and-loops",
+          "title": "Conditionals and Loops",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Write if, else if and else branches.\n- Repeat work with for and while loops.\n- Choose a loop that runs at least once.\n\nCORE CONCEPTS\n\nA condition is any expression converted to true or false. Use if to run a block only when a condition is true. A for loop is useful when the number of repetitions is known. A while loop checks its condition before each run. A do...while loop checks after the body, so the body runs at least once.\n\nWORKED EXAMPLE\n\n```javascript\nfor (let i = 1; i <= 3; i++) {\n  if (i % 2 === 0) {\n    console.log(i + ' is even');\n  } else {\n    console.log(i + ' is odd');\n  }\n}\n```\n\nEXPECTED OUTPUT\n\n```text\n1 is odd\n2 is even\n3 is odd\n```\n\nCOMMON MISTAKES\n\n- Writing = instead of === inside a condition.\n- Forgetting to change the loop variable in a while loop.\n- Off-by-one errors in loop bounds.\n\nQUICK CHECK\n\nWhich loop always runs its body at least once? do...while.\n\nPRACTICE\n\nChoose the loop that runs at least once.",
+          "exercise": {
+            "title": "Loop Guarantee",
+            "description": "Which loop always executes its body at least once?",
+            "type": "choice",
+            "options": ["for", "while", "do...while", "forEach"],
+            "answer": "do...while",
+            "xpReward": 35
+          }
+        },
+        {
+          "slug": "functions-and-arrays",
+          "title": "Functions and Arrays",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Define functions and return values.\n- Store ordered values in arrays.\n- Transform arrays with map and filter.\n\nCORE CONCEPTS\n\nA function groups reusable logic. Parameters receive arguments, and return sends a value back to the caller. An array is an ordered list accessed by index starting at 0. Array methods such as map and filter return new arrays. map transforms every item; filter keeps items that match a condition.\n\nWORKED EXAMPLE\n\n```javascript\nconst numbers = [1, 2, 3];\nconst doubled = numbers.map(n => n * 2);\nconst even = doubled.filter(n => n % 2 === 0);\nconsole.log(doubled);\nconsole.log(even);\n```\n\nEXPECTED OUTPUT\n\n```text\n[2, 4, 6]\n[2, 4, 6]\n```\n\nCOMMON MISTAKES\n\n- Forgetting the return keyword in a function body.\n- Using the wrong index when reading an array.\n- Expecting map to change the original array.\n\nQUICK CHECK\n\nWhat does [1, 2, 3].map(n => n * 2) return? [2, 4, 6].\n\nPRACTICE\n\nChoose the result of mapping an array.",
+          "exercise": {
+            "title": "Array Mapping",
+            "description": "What does [1, 2, 3].map(n => n * 2) return?",
+            "type": "choice",
+            "options": ["[2, 4, 6]", "[1, 2, 3]", "[2, 3, 4]", "6"],
+            "answer": "[2, 4, 6]",
+            "xpReward": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "course-java-fundamentals",
+      "title": "Java Fundamentals",
+      "slug": "java-fundamentals",
+      "description": "Learn core Java syntax, types, control flow, methods and arrays with short lessons and graded checks.",
+      "language": "java",
+      "difficulty": "beginner",
+      "lessons": [
+        {
+          "slug": "introduction",
+          "title": "Introduction to Java",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Explain how Java source code runs on the JVM.\n- Identify the class and main method in a program.\n- Print text with System.out.println.\n\nCORE CONCEPTS\n\nJava is a compiled, statically typed language. Source code is compiled to bytecode and runs on the Java Virtual Machine (JVM). Every program is built from classes. Execution starts in a public static void main(String[] args) method. Statements end with a semicolon.\n\nWORKED EXAMPLE\n\n```java\npublic class Hello {\n    public static void main(String[] args) {\n        System.out.println('Hello, Java!');\n    }\n}\n```\n\nEXPECTED OUTPUT\n\n```text\nHello, Java!\n```\n\nCOMMON MISTAKES\n\n- Misspelling main or changing its signature.\n- Forgetting semicolons at the end of statements.\n- Using single quotes for a multi-character string.\n\nQUICK CHECK\n\nWhich method is the entry point of a Java program? main.\n\nPRACTICE\n\nChoose the Java entry point method.",
+          "exercise": {
+            "title": "Program Entry Point",
+            "description": "Which method is the entry point of a Java program?",
+            "type": "choice",
+            "options": ["main", "start", "run", "init"],
+            "answer": "main",
+            "xpReward": 30
+          }
+        },
+        {
+          "slug": "variables-and-types",
+          "title": "Variables and Data Types",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Declare variables with int, double, boolean and String.\n- Predict integer division results.\n- Convert between numeric types with casting.\n\nCORE CONCEPTS\n\nJava requires a type for every variable. Primitive types include int for whole numbers, double for decimals and boolean for true or false. String is a class used for text. When both operands of / are integers, Java performs integer division and discards the remainder. Cast one operand to double to get a decimal result.\n\nWORKED EXAMPLE\n\n```java\nint a = 7;\nint b = 2;\nSystem.out.println(a / b);\nSystem.out.println((double) a / b);\n```\n\nEXPECTED OUTPUT\n\n```text\n3\n3.5\n```\n\nCOMMON MISTAKES\n\n- Expecting 7 / 2 to produce 3.5 with int operands.\n- Assigning a double to an int without a cast.\n- Comparing strings with == instead of equals.\n\nQUICK CHECK\n\nWhat does 7 / 2 print when both values are int? 3.\n\nPRACTICE\n\nPredict the result of integer division.",
+          "exercise": {
+            "title": "Integer Division",
+            "description": "What does System.out.println(7 / 2); print when both values are int? Enter the exact output.",
+            "type": "output",
+            "options": [],
+            "answer": "3",
+            "xpReward": 30
+          }
+        },
+        {
+          "slug": "conditionals-and-loops",
+          "title": "Conditionals and Loops",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Write if, else if and else branches.\n- Use for and while loops.\n- Compare primitive values with ==.\n\nCORE CONCEPTS\n\nJava conditions must be boolean expressions. Use == to compare primitive values such as int and boolean. Use equals() to compare String contents. A for loop has initialization, condition and update parts. A while loop repeats while its condition is true. A switch statement selects one branch by matching a value.\n\nWORKED EXAMPLE\n\n```java\nfor (int i = 1; i <= 3; i++) {\n    if (i % 2 == 0) {\n        System.out.println(i + ' is even');\n    } else {\n        System.out.println(i + ' is odd');\n    }\n}\n```\n\nEXPECTED OUTPUT\n\n```text\n1 is odd\n2 is even\n3 is odd\n```\n\nCOMMON MISTAKES\n\n- Writing = instead of == in a condition.\n- Comparing String values with ==.\n- Forgetting to update the loop variable in a while loop.\n\nQUICK CHECK\n\nWhich operator compares two primitive values for equality? ==.\n\nPRACTICE\n\nChoose the equality operator for primitives.",
+          "exercise": {
+            "title": "Primitive Equality",
+            "description": "Which operator checks equality of two primitive values in Java?",
+            "type": "choice",
+            "options": ["==", "=", "equals()", "==="],
+            "answer": "==",
+            "xpReward": 35
+          }
+        },
+        {
+          "slug": "methods-and-arrays",
+          "title": "Methods and Arrays",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Define static methods with parameters and return values.\n- Create and index arrays.\n- Read the length of an array.\n\nCORE CONCEPTS\n\nA method groups reusable logic. It declares a return type, a name and typed parameters. Use return to send a value back. An array stores a fixed number of values of one type. Indices start at 0. The length field gives the number of elements; it is a field, not a method.\n\nWORKED EXAMPLE\n\n```java\npublic class Main {\n    static int sum(int[] values) {\n        int total = 0;\n        for (int value : values) {\n            total += value;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        int[] numbers = {4, 8, 15};\n        System.out.println(numbers.length);\n        System.out.println(sum(numbers));\n    }\n}\n```\n\nEXPECTED OUTPUT\n\n```text\n3\n27\n```\n\nCOMMON MISTAKES\n\n- Using length() instead of length for arrays.\n- Reading index equal to length, which is out of bounds.\n- Forgetting the return type in a method declaration.\n\nQUICK CHECK\n\nWhat is the length of int[] a = {4, 8, 15}? 3.\n\nPRACTICE\n\nChoose the length of a three-element array.",
+          "exercise": {
+            "title": "Array Length",
+            "description": "What is the length of int[] a = {4, 8, 15}; ?",
+            "type": "choice",
+            "options": ["3", "2", "4", "length()"],
+            "answer": "3",
+            "xpReward": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "course-sql-fundamentals",
+      "title": "SQL Fundamentals",
+      "slug": "sql-fundamentals",
+      "description": "Learn to read and filter relational data with SELECT, WHERE, GROUP BY and JOIN.",
+      "language": "sql",
+      "difficulty": "beginner",
+      "lessons": [
+        {
+          "slug": "introduction",
+          "title": "Introduction to Databases and SQL",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Explain tables, rows and columns.\n- Read data with SELECT.\n- Choose specific columns instead of all columns.\n\nCORE CONCEPTS\n\nA relational database stores data in tables. Each row is a record and each column is a field with a type. SQL is the language used to query and change data. SELECT reads rows. SELECT * returns every column; listing column names is clearer and faster. Use FROM to name the table.\n\nWORKED EXAMPLE\n\n```sql\nSELECT name, age\nFROM students\nWHERE age >= 18;\n```\n\nEXPECTED OUTPUT\n\n```text\nname  | age\nAda   | 20\nSara  | 25\n```\n\nCOMMON MISTAKES\n\n- Forgetting the FROM clause.\n- Using SELECT * when only a few columns are needed.\n- Misspelling table or column names.\n\nQUICK CHECK\n\nWhich SQL statement reads rows from a table? SELECT.\n\nPRACTICE\n\nChoose the statement that reads data.",
+          "exercise": {
+            "title": "Reading Rows",
+            "description": "Which SQL statement reads rows from a table?",
+            "type": "choice",
+            "options": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+            "answer": "SELECT",
+            "xpReward": 30
+          }
+        },
+        {
+          "slug": "filtering-and-sorting",
+          "title": "Filtering and Sorting",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Filter rows with WHERE.\n- Combine conditions with AND and OR.\n- Sort results with ORDER BY and limit rows with LIMIT.\n\nCORE CONCEPTS\n\nWHERE keeps only rows that match a condition. Use AND when both conditions must be true and OR when at least one must be true. ORDER BY sorts the result; ASC is ascending and DESC is descending. LIMIT returns only the first N rows after sorting.\n\nWORKED EXAMPLE\n\n```sql\nSELECT name, score\nFROM students\nWHERE score >= 80\nORDER BY score DESC\nLIMIT 2;\n```\n\nEXPECTED OUTPUT\n\n```text\nname  | score\nSara  | 95\nAda   | 88\n```\n\nCOMMON MISTAKES\n\n- Using WHERE after ORDER BY instead of before it.\n- Forgetting quotes around text values.\n- Mixing AND and OR without parentheses.\n\nQUICK CHECK\n\nWhich keyword sorts query results? ORDER BY.\n\nPRACTICE\n\nChoose the sorting keyword.",
+          "exercise": {
+            "title": "Sorting Results",
+            "description": "Which SQL clause sorts query results?",
+            "type": "choice",
+            "options": ["ORDER BY", "SORT BY", "GROUP BY", "ARRANGE BY"],
+            "answer": "ORDER BY",
+            "xpReward": 30
+          }
+        },
+        {
+          "slug": "aggregation-and-grouping",
+          "title": "Aggregation and Grouping",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Use COUNT, SUM and AVG.\n- Group rows with GROUP BY.\n- Filter groups with HAVING.\n\nCORE CONCEPTS\n\nAggregate functions summarize many rows into one value. COUNT(*) counts rows, SUM adds values and AVG returns the mean. GROUP BY splits rows into groups and computes aggregates for each group. WHERE filters rows before grouping; HAVING filters groups after aggregation.\n\nWORKED EXAMPLE\n\n```sql\nSELECT course_id, COUNT(*) AS total\nFROM enrollments\nGROUP BY course_id\nHAVING COUNT(*) > 1;\n```\n\nEXPECTED OUTPUT\n\n```text\ncourse_id | total\npython    | 3\n```\n\nCOMMON MISTAKES\n\n- Selecting a non-grouped column without an aggregate.\n- Using WHERE to filter an aggregate result instead of HAVING.\n- Confusing COUNT(*) with COUNT(column), which ignores NULL values.\n\nQUICK CHECK\n\nWhat does COUNT(*) return for a table with 5 rows? 5.\n\nPRACTICE\n\nPredict the result of COUNT(*).",
+          "exercise": {
+            "title": "Counting Rows",
+            "description": "What does COUNT(*) return for a table with 5 rows? Enter the exact number.",
+            "type": "output",
+            "options": [],
+            "answer": "5",
+            "xpReward": 35
+          }
+        },
+        {
+          "slug": "joins-and-integrity",
+          "title": "Joins and Data Integrity",
+          "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Combine tables with INNER JOIN and LEFT JOIN.\n- Explain primary keys and foreign keys.\n- Choose the join that keeps only matching rows.\n\nCORE CONCEPTS\n\nA primary key uniquely identifies each row in a table. A foreign key references a primary key in another table and protects relationships. INNER JOIN returns only rows that match in both tables. LEFT JOIN keeps every row from the left table and fills missing right-side values with NULL.\n\nWORKED EXAMPLE\n\n```sql\nSELECT s.name, c.title\nFROM students s\nINNER JOIN enrollments e ON e.student_id = s.id\nINNER JOIN courses c ON c.id = e.course_id;\n```\n\nEXPECTED OUTPUT\n\n```text\nname | title\nAda  | Python Fundamentals\n```\n\nCOMMON MISTAKES\n\n- Forgetting the ON condition, which creates a cross join.\n- Using INNER JOIN when unmatched left rows must be kept.\n- Joining on columns that do not represent the same entity.\n\nQUICK CHECK\n\nWhich join returns only rows that match in both tables? INNER JOIN.\n\nPRACTICE\n\nChoose the join that keeps only matches.",
+          "exercise": {
+            "title": "Matching Rows",
+            "description": "Which join returns only rows that match in both tables?",
+            "type": "choice",
+            "options": ["INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "CROSS JOIN"],
+            "answer": "INNER JOIN",
+            "xpReward": 40
+          }
+        }
+      ]
+    }
+  ]
+}

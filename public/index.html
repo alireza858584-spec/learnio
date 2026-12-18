@@ -1866,7 +1866,7 @@ async function loadExercise(requestedExerciseId = 'exercise-add-numbers') {
             if (tag) {
                 tag.textContent =
                     String(exerciseDetails.language || 'Python').toUpperCase() +
-                    ' · FUNCTIONS · +' +
+                    ' · ' + String(exerciseDetails.activity_type || 'code').toUpperCase() + ' · +' +
                     Number(exerciseDetails.xp_reward || 0) +
                     ' XP';
             }
@@ -2001,8 +2001,9 @@ async function runCode() {
     submitButton.textContent = 'Running tests...';
 
     output.textContent =
-        'Submitting your solution to the secure Python sandbox...\n' +
-        'Please wait while all test cases are executed.';
+        ['choice','output'].includes(exerciseDetails.activity_type)
+            ? 'Submitting your answer for grading...'
+            : 'Submitting your solution to the secure Python sandbox...\nPlease wait while all test cases are executed.';
 
     results.textContent = 'Running test cases...';
 

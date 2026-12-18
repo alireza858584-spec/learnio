@@ -8,7 +8,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const child=spawn(process.execPath,['--require','./tests/mock-ollama.js','server.js'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,NODE_ENV:'test',JWT_SECRET:'test-only-secret-aaaaaaaaaaaaaaaaaaa',DATABASE_PATH:file,PORT:String(port),HOST:'127.0.0.1',OLLAMA_TIMEOUT_MS:'180000',OLLAMA_MAX_TOKENS:'400',AI_FREE_DAILY_LIMIT:'20',AI_PREMIUM_DAILY_LIMIT:'100',APP_ORIGIN:base,ACCOUNT_MAIL_WEBHOOK:'',ACCOUNT_MAIL_KEY:''},stdio:['ignore','pipe','pipe']});
     let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
     t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
-    for(let i=0;i<100;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===99)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
+    for(let i=0;i<300;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===299)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
     db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5]);
     async function call(url,{method='GET',body,cookie,origin}={}){const r=await fetch(base+url,{method,headers:{...(cookie?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{}),...(origin?{origin}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
     async function register(name){const r=await call('/api/auth/register',{method:'POST',body:{name,email:name+'@example.test',password:'test-password-123'}});assert.equal(r.status,201,JSON.stringify(r.data));return {cookie:r.cookie,id:r.data.user.id};}
@@ -51,6 +51,18 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call('/api/exercises/'+qid+'/submit',{cookie:student.cookie,method:'POST',body:{code:'4'}})).status,409);
     assert.equal(db.prepare('SELECT SUM(amount) n FROM xp_ledger WHERE user_id=?').get(student.id).n,100);
     const progress=await call('/api/platform/learning',{cookie:student.cookie});assert.equal(progress.data.completedExercises,1);assert.equal(progress.data.achievements.find(x=>x.title==='Code Starter').unlocked,true);
+    for(const [courseId,lessonCount] of [['course-javascript-fundamentals',4],['course-java-fundamentals',4],['course-sql-fundamentals',4]]){
+        const webCourse=(await call('/api/courses/'+courseId,{cookie:student.cookie})).data.course;
+        assert.equal(webCourse.lessons.length,lessonCount,JSON.stringify(webCourse));assert.equal(webCourse.totalExercises,lessonCount);
+        assert.ok(webCourse.lessons.every(l=>l.content.includes('LEARNIO STUDY GUIDE')&&l.exercises.length===1));
+    }
+    const jsQuestion=(await call('/api/exercises/learnio-javascript-exercise-introduction',{cookie:student.cookie})).data.exercise;
+    assert.ok(jsQuestion.options.includes('const'));assert.equal('answer_json' in jsQuestion,false);
+    const jsRight=await call('/api/exercises/learnio-javascript-exercise-introduction/submit',{cookie:student.cookie,method:'POST',body:{code:'const'}});
+    assert.equal(jsRight.status,200,JSON.stringify(jsRight.data));assert.equal(jsRight.data.status,'passed');assert.equal(jsRight.data.xpAwarded,30);
+    const sqlOutput=await call('/api/exercises/learnio-sql-exercise-aggregation-and-grouping/submit',{cookie:student.cookie,method:'POST',body:{code:'5'}});
+    assert.equal(sqlOutput.status,200,JSON.stringify(sqlOutput.data));assert.equal(sqlOutput.data.status,'passed');
+    assert.deepEqual(require('../src/database/seedWebCurriculum').seedWebCurriculum(db),{addedCourses:0,addedLessons:0,addedExercises:0});
     // Standalone questions and projects are not course progress. Lesson completion alone does not count.
     const lesson=await call('/api/platform/author/courses/'+cid+'/lessons',{cookie:teacher.cookie,method:'POST',body:{title:'Course lesson',content:'Practice arithmetic',position:1}});assert.equal(lesson.status,201);const lid=lesson.data.id;
     const makeQuestion=title=>call('/api/platform/author/courses/'+cid+'/questions',{cookie:teacher.cookie,method:'POST',body:{title,description:'Choose the answer',lessonId:lid,type:'choice',options:['3','4'],answer:'4',xpReward:0}});

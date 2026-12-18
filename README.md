@@ -5,7 +5,8 @@ Learnio is a web-based programming learning platform. This repository contains t
 ## Current implementation
 
 - Student registration, login, logout, and authenticated sessions
-- Published course discovery, course details, enrollment, and lesson completion
+- Published course discovery, search, difficulty filter, course details, enrollment, and lesson completion
+- Five seeded courses: Python Fundamentals, Python Next Steps, JavaScript Fundamentals, Java Fundamentals and SQL Fundamentals
 - Student dashboard with persisted course and exercise progress
 - Python function exercises with saved drafts and automated grading
 - Docker-based Python execution with network isolation and resource limits
@@ -68,12 +69,15 @@ For a non-watch local start, use `npm start`.
 
 | Variable | Description |
 |---|---|
-| `PORT` | HTTP port; defaults to `5000` |\n| `HOST` | Bind address; defaults to loopback in development and `0.0.0.0` in production |\n| `TRUST_PROXY_HOPS` | Optional trusted reverse-proxy hop count (`0`–`5`); configure only for a known proxy topology |
+| `PORT` | HTTP port; defaults to `5000` |
+| `HOST` | Bind address; defaults to loopback in development and `0.0.0.0` in production |
+| `TRUST_PROXY_HOPS` | Optional trusted reverse-proxy hop count (`0`–`5`); configure only for a known proxy topology |
 | `NODE_ENV` | Runtime environment |
 | `JWT_SECRET` | High-entropy secret used to sign authentication tokens |
 | `DATABASE_PATH` | SQLite database file path |
 | `OLLAMA_MODEL` | Exact installed model tag; defaults to `qwen2.5:latest` |
 | `OLLAMA_TIMEOUT_MS` | Local inference timeout; defaults to 180000 ms |
+| `OLLAMA_MAX_TOKENS` | Optional tutor response cap (64–2000 tokens; default 400) |
 | `PYTHON_SANDBOX_IMAGE` | Docker image used for Python execution |
 
 Never commit `.env`, database files, backups, or real credentials.
@@ -127,22 +131,18 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the current architecture and implemen
 
 ## Product scope still to complete
 
-The following capabilities are part of the intended Learnio product but are not implemented in the current source baseline:
+The following capabilities are part of the intended Learnio product but are not fully implemented or verified:
 
-- Instructor and administrator onboarding and role management
-- Course, lesson, and exercise authoring and publishing workflows
-- Classroom management, enrollment codes, assignments, exams, and instructor reports
-- Multiple-choice, predict-output, find-error, and complete-code exercise types
-- JavaScript, Java, and SQL execution/grading
-- Real projects, badges, streaks, and challenges
-- Correct XP-to-level progression and achievement rules
-- Full conversational context for AI Tutor, AI usage entitlements, and cost controls
-- Email verification, password reset, profile management, account deletion, and data export
-- Billing, subscriptions, and paid grading
-- Production deployment, monitoring, backups, restore drills, and operational documentation
-- Privacy policy, terms, and other launch requirements for the selected markets
+- Code execution and grading for JavaScript, Java and SQL. These three courses currently use graded multiple-choice and predict-output questions; the Python-only Docker sandbox does not execute them.
+- find-error and complete-code exercise types.
+- Persian RTL interface. The current UI is English and left-to-right.
+- Real email delivery, account deletion and data export. Password reset and email verification links exist but need an operator-configured HTTPS mail webhook.
+- Billing, subscriptions and paid grading. Premium access is granted by an administrator and payments are intentionally disabled.
+- Public production deployment, monitoring, load testing and restore drills.
+- Privacy policy, terms and other launch requirements for the selected markets.
+- Visual browser and mobile checks, and Docker-backed sandbox tests. Docker was not running during the latest finalization pass.
 
-This repository must not be treated as a production release until the outstanding security, product, and deployment work has been completed and verified.
+See PROJECT_FINAL_AUDIT.md and FINAL_RELEASE_REPORT.md for the verified status of each capability.
 
 ## Integrated development candidate
 

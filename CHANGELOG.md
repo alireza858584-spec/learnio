@@ -42,3 +42,12 @@
 - Expand the five Fundamentals study guides without changing course progress; seed a separate six-lesson Next Steps course and one project without duplicating existing content.
 - Add Premium-only instructor review of saved classroom submissions using local Ollama, ownership checks, shared quotas, advisory feedback drafts, explicit human approval, and audit events. The grader remains independent.
 - Reduce default Ollama output budget to 400 tokens; retain six previous messages and keep the model loaded for 15 minutes. No provider or dependency changes.
+
+## Finalization pass — multi-language curriculum and release audit
+
+- Seed JavaScript Fundamentals, Java Fundamentals and SQL Fundamentals as separate published courses. Each has four study-guide lessons and four graded quiz activities (choice or predict-output) with stable IDs and idempotent seeding.
+- Add instructor authoring controls for creating choice and output quiz questions from the Instructor panel.
+- Show the real activity type in the Practice Lab tag and use question-specific submission text for quiz activities.
+- Fix `.env.example` template marker, document `OLLAMA_MAX_TOKENS`, fix the README environment table formatting, and align cookie clear options after password change.
+- Stabilize API test server startup wait under parallel test execution. Add API coverage for the three new courses, quiz grading, XP and idempotent seeding.
+- Verification: `npm test` 29/29 passed; real local Ollama Tutor returned a Persian answer; health endpoint returned ok; SQLite integrity check returned ok.

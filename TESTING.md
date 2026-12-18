@@ -34,3 +34,6 @@ Verify a fresh database contains five built-in course exercises and a standalone
 ## UX, curriculum and instructor review release candidate
 
 Run `npm test` (29 tests expected). The API test starts a real Express server and SQLite database with `tests/mock-ollama.js` explicitly preloaded; it never sends requests to a real model. Additional DOM-fixture checks cover fenced lesson content, Premium-only review controls and explicit feedback submission. See `FINALIZATION.md` for the acceptance checklist and the limits of build-environment testing. Real browser and Docker-backed checks must be completed on the target machine; browser navigation was blocked in the build environment. Run real Ollama separately from the mocked automated test.
+
+### Finalization pass
+`npm test` passes 29/29. The API test also checks the three seeded web courses (JavaScript, Java, SQL), their lesson counts, hidden answer protection, choice/output grading, XP and idempotent seeding. A real local Ollama smoke test on a temporary database confirmed Premium-only AI access, a Persian Tutor answer and persisted history. Docker was unavailable during this pass, so Docker-backed runner/security/isolation/grading tests were not re-run. Browser visual checks were not performed.
