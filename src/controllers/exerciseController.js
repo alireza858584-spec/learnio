@@ -3,6 +3,7 @@ const { randomUUID } = require('crypto');
 const db = require('../database');
 const {syncAchievements}=require('../services/learningAchievements');
 const { gradeSubmission } = require('../services/gradingService');
+const { applyEarnedXp, activeBoost, levelProgress } = require('../services/levels');
 
 const MAX_FAILED_ATTEMPTS = 3;
 
@@ -311,21 +312,19 @@ async function submitExercise(req, res, next) {
             );
 
             let xpAwarded = 0;
+            let gain = null;
 
             if (grading.status === 'passed' && !progress.completed_at) {
-                xpAwarded = exercise.xp_reward;
-                const entry = db.prepare('INSERT OR IGNORE INTO xp_ledger(user_id,source_key,amount) VALUES (?,?,?)').run(req.user.id, 'exercise:' + exercise.id, xpAwarded);
-                if (!entry.changes) xpAwarded = 0;
-
-                db.prepare(`
-                    UPDATE users
-                    SET xp = xp + ?, level = 1 + CAST((xp + ?) / 1000 AS INTEGER)
-                    WHERE id = ?
-                `).run(
-                    xpAwarded,
-                    xpAwarded,
-                    req.user.id
-                );
+                gain = applyEarnedXp(db, req.user.id, exercise.xp_reward, 'exercise:' + exercise.id);
+                xpAwarded = gain.awarded;
+            }
+            if (!gain) {
+                const fx = db.prepare('SELECT xp, level, lifetime_xp FROM users WHERE id=?').get(req.user.id);
+                gain = {
+                    awarded: 0, multiplier: 1, boost: null, levelUp: false, levelRewards: [],
+                    level: Number(fx.level) || 1, totalXp: Number(fx.xp) || 0, lifetimeXp: Number(fx.lifetime_xp) || 0,
+                    levelProgress: levelProgress(Number(fx.lifetime_xp) || 0), activeBoost: activeBoost(db, req.user.id)
+                };
             }
 
             const score = Math.round(
@@ -414,7 +413,14 @@ async function submitExercise(req, res, next) {
                     MAX_FAILED_ATTEMPTS - failedAttempts
                 ),
                 maximumFailedAttempts: MAX_FAILED_ATTEMPTS,
-                xpAwarded
+                xpAwarded,
+                xpMultiplier: gain.multiplier,
+                levelUp: gain.levelUp,
+                levelRewards: gain.levelRewards,
+                levelReward: gain.levelRewards.length ? gain.levelRewards[gain.levelRewards.length - 1] : null,
+                boost: gain.activeBoost,
+                levelProgress: gain.levelProgress,
+                lifetimeXp: gain.lifetimeXp
             };
         });
 
@@ -435,6 +441,13 @@ async function submitExercise(req, res, next) {
             stdout: grading.stdout,
             stderr: grading.stderr,
             xpAwarded: account.xpAwarded,
+            xpMultiplier: account.xpMultiplier,
+            levelUp: account.levelUp,
+            levelReward: account.levelReward,
+            levelRewards: account.levelRewards,
+            boost: account.boost,
+            levelProgress: account.levelProgress,
+            lifetimeXp: account.lifetimeXp,
             totalXp: account.xp,
             level: account.level,
             attempts: account.attempts,

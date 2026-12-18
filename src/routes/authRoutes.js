@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { randomUUID, randomBytes, createHash } = require('crypto');
+const { randomUUID, randomBytes, randomInt, createHash, timingSafeEqual } = require('crypto');
 const { z } = require('zod');
 
 const db = require('../database');
@@ -47,6 +47,7 @@ function publicUser(user) {
         role: user.role,
         xp: user.xp,
         level: user.level,
+        email_verified_at: user.email_verified_at || null,
         active_theme: user.active_theme || '',
         active_title: user.active_title || ''
     };
@@ -88,15 +89,31 @@ router.post('/register', async (req, res, next) => {
         `).run(id, name, normalizedEmail, passwordHash);
 
         const user = db.prepare(`
-            SELECT id, name, email, role, xp, level, active_theme, active_title
+            SELECT id, name, email, role, xp, level, email_verified_at, active_theme, active_title
             FROM users WHERE id = ?
         `).get(id);
 
         issueToken(id, res);
 
+        let verification;
+        try {
+            const sent = await issueVerificationCode(user);
+            verification = {
+                sent: Boolean(sent.sent),
+                ...(sent.devCode ? { devCode: sent.devCode } : {}),
+                message: sent.sent
+                    ? `We sent a 6-digit verification code to ${user.email}.`
+                    : 'Verification email is not configured here. Use the development code shown on screen (also in Settings).'
+            };
+        } catch (error) {
+            console.error('Verification email delivery failed:', error.message);
+            verification = { sent: false, message: 'Account created, but the verification email could not be sent. Request a new code from Settings.' };
+        }
+
         res.status(201).json({
             message: 'Account created successfully',
-            user: publicUser(user)
+            user: publicUser(user),
+            verification
         });
     } catch (error) {
         if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
@@ -121,7 +138,7 @@ router.post('/login', async (req, res, next) => {
         const email = parsed.data.email.toLowerCase();
 
         const user = db.prepare(`
-            SELECT id, name, email, password_hash, role, xp, level, account_status, active_theme, active_title
+            SELECT id, name, email, password_hash, role, xp, level, account_status, email_verified_at, active_theme, active_title
             FROM users WHERE email = ?
         `).get(email);
 
@@ -187,8 +204,36 @@ router.post('/password', authenticate, async (req,res,next)=>{
         res.json({message:'Password changed. Sign in again.'});
     }catch(error){next(error);}
 });
-const {sendAccountLink}=require('../services/accountMail');
+const {sendAccountLink,sendVerificationCode,isMailConfigured}=require('../services/accountMail');
 const tokenHash=value=>createHash('sha256').update(value).digest('hex');
+const codeHash=(userId,code)=>createHash('sha256').update(`${userId}:${code}`).digest('hex');
+const VERIFICATION_MINUTES=15;
+
+async function issueVerificationCode(user){
+    const code=String(randomInt(0,1000000)).padStart(6,'0');
+    const now=Date.now();
+    db.transaction(()=>{
+        db.prepare('DELETE FROM verification_codes WHERE user_id=?').run(user.id);
+        db.prepare('INSERT INTO verification_codes(user_id,code_hash,expires_at,attempts,sent_at) VALUES (?,?,?,0,?)').run(user.id,codeHash(user.id,code),now+VERIFICATION_MINUTES*60000,now);
+    })();
+    if(isMailConfigured()){
+        try{
+            await sendVerificationCode({email:user.email,code,name:user.name});
+            return {sent:true,devCode:null};
+        }catch(error){
+            if(process.env.NODE_ENV==='production'){
+                db.prepare('DELETE FROM verification_codes WHERE user_id=?').run(user.id);
+                throw error;
+            }
+            console.warn('[development] Verification email delivery failed:',error.message);
+        }
+    }else if(process.env.NODE_ENV==='production'){
+        db.prepare('DELETE FROM verification_codes WHERE user_id=?').run(user.id);
+        throw Object.assign(new Error('Account email delivery is not configured.'),{status:503});
+    }
+    console.log(`[development] Email verification code for ${user.email}: ${code}`);
+    return {sent:false,devCode:code};
+}
 async function issueAccountLink(user,purpose){
     const token=randomBytes(32).toString('hex'), hash=tokenHash(token);
     db.transaction(()=>{
@@ -201,7 +246,7 @@ router.post('/password/reset/request',async(req,res,next)=>{
     try{
         const parsed=z.object({email:z.string().trim().email().max(254)}).safeParse(req.body);
         if(!parsed.success)return res.status(400).json({error:'Invalid email.'});
-        if(!process.env.ACCOUNT_MAIL_WEBHOOK||!process.env.ACCOUNT_MAIL_KEY||!process.env.APP_ORIGIN)return res.status(503).json({error:'Account email delivery is not configured.'});
+        if(!isMailConfigured()||!process.env.APP_ORIGIN)return res.status(503).json({error:'Account email delivery is not configured.'});
         const user=db.prepare("SELECT id,email FROM users WHERE email=? AND account_status='active'").get(parsed.data.email.toLowerCase());
         if(user){try{await issueAccountLink(user,'reset');}catch{console.error('Account reset delivery failed');}}
         res.json({message:'If an eligible account exists, a reset link will be sent.'});
@@ -222,7 +267,38 @@ router.post('/password/reset/confirm',async(req,res,next)=>{
     }catch(error){next(error);}
 });
 router.post('/email/verify/request',authenticate,async(req,res,next)=>{
-    try{const user=db.prepare('SELECT id,email,email_verified_at FROM users WHERE id=?').get(req.user.id);if(user.email_verified_at)return res.json({message:'Email already verified.'});await issueAccountLink(user,'verify');res.json({message:'Verification link sent.'});}catch(error){next(error);}
+    try{
+        const user=db.prepare('SELECT id,name,email,email_verified_at FROM users WHERE id=?').get(req.user.id);
+        if(!user)return res.status(404).json({error:'Account not found.'});
+        if(user.email_verified_at)return res.json({message:'Email already verified.',verified:true});
+        const result=await issueVerificationCode(user);
+        res.json({
+            message:result.sent?`We sent a 6-digit verification code to ${user.email}. It expires in ${VERIFICATION_MINUTES} minutes.`:'Email delivery is not configured here. Use the development code shown on screen.',
+            verified:false,
+            sent:result.sent,
+            expiresInMinutes:VERIFICATION_MINUTES,
+            ...(result.devCode?{devCode:result.devCode}:{})
+        });
+    }catch(error){next(error);}
+});
+router.post('/email/verify/confirm-code',authenticate,(req,res)=>{
+    if(req.user.email_verified_at)return res.json({message:'Email already verified.',verified:true});
+    const parsed=z.object({code:z.string().trim().regex(/^\d{6}$/)}).safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({error:'Enter the 6-digit verification code.'});
+    const row=db.prepare('SELECT code_hash,expires_at,attempts FROM verification_codes WHERE user_id=?').get(req.user.id);
+    if(!row||row.expires_at<=Date.now())return res.status(400).json({error:'Verification code expired. Request a new code.'});
+    if(row.attempts>=5){db.prepare('DELETE FROM verification_codes WHERE user_id=?').run(req.user.id);return res.status(429).json({error:'Too many incorrect attempts. Request a new code.'});}
+    const expected=Buffer.from(row.code_hash,'hex'),actual=Buffer.from(codeHash(req.user.id,parsed.data.code),'hex');
+    if(expected.length!==actual.length||!timingSafeEqual(expected,actual)){
+        db.prepare('UPDATE verification_codes SET attempts=attempts+1 WHERE user_id=?').run(req.user.id);
+        return res.status(400).json({error:'Incorrect verification code.'});
+    }
+    db.transaction(()=>{
+        db.prepare('UPDATE users SET email_verified_at=CURRENT_TIMESTAMP WHERE id=?').run(req.user.id);
+        db.prepare('DELETE FROM verification_codes WHERE user_id=?').run(req.user.id);
+        db.prepare('INSERT INTO notifications(id,user_id,message) VALUES (?,?,?)').run(randomUUID(),req.user.id,'Your email address is verified.');
+    })();
+    res.json({message:'Email verified.',verified:true});
 });
 router.post('/email/verify/confirm',(req,res)=>{
     const parsed=z.object({token:z.string().regex(/^[a-f0-9]{64}$/)}).safeParse(req.body);if(!parsed.success)return res.status(400).json({error:'Invalid verification token.'});

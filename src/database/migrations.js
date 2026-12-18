@@ -78,7 +78,22 @@ const migrations = [
     `);}},
     {version:9,up(db){db.exec(`
         CREATE TABLE profile_gifts (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, gift_entry_id TEXT NOT NULL REFERENCES user_gifts(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,gift_entry_id));
-    `);}}
+    `);}},
+    {version:10,up(db){
+        // Lifetime XP drives the level (spending XP never lowers it); each level-up grants a timed XP boost.
+        db.exec(`
+            ALTER TABLE users ADD COLUMN lifetime_xp INTEGER NOT NULL DEFAULT 0;
+            CREATE TABLE verification_codes (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL);
+            CREATE TABLE xp_boosts (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, level INTEGER NOT NULL, multiplier INTEGER NOT NULL, hours INTEGER NOT NULL, starts_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE INDEX xp_boosts_user ON xp_boosts(user_id, expires_at);
+        `);
+        db.prepare(`UPDATE users SET lifetime_xp = MAX(xp, COALESCE((SELECT SUM(amount) FROM xp_ledger WHERE user_id=users.id AND amount>0),0))`).run();
+        const update = db.prepare('UPDATE users SET level=? WHERE id=?');
+        for (const row of db.prepare('SELECT id, lifetime_xp FROM users').all()) {
+            const x = Math.max(0, Number(row.lifetime_xp) || 0);
+            update.run(Math.max(1, Math.floor((1 + Math.sqrt(1 + (8 * x) / 300)) / 2)), row.id);
+        }
+    }}
 ];
 function migrate(db) {
     db.exec('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');

@@ -66,7 +66,8 @@ app.use('/api', (req,res,next)=>{
 
 app.use('/api/auth', rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 20,
+    // Strict limit in production; relaxed locally so demos and tests on one IP are not blocked.
+    limit: process.env.NODE_ENV === 'production' ? 20 : 200,
     standardHeaders: 'draft-8',
     legacyHeaders: false
 }));

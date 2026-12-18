@@ -157,6 +157,10 @@ body[data-theme="matrix"] { --purple:#22c55e;--cyan:#86efac;--bg:#020a04;--panel
 #profileContent .card { margin-bottom:12px; min-width:0; }
 #profileContent .title-badge { display:inline-block; margin-top:6px; }
 body .sidebar { background:var(--panel); }
+.logo > div { display:inline-block; }
+.logo img { transition:transform var(--motion-fast),filter var(--motion-fast); }
+@media (hover:hover) { .logo img:hover { transform:rotate(-4deg) scale(1.05); } }
+.level-tag { display:inline-block; background:linear-gradient(135deg,var(--purple),var(--cyan)); color:#fff; border-radius:999px; padding:3px 10px; font-size:11px; font-weight:800; }
 body .card,body .auth-card { backdrop-filter:blur(4px); }
 body .hero { background:linear-gradient(135deg,#382f72,#1b3153); }
 body[data-theme] .hero { background:linear-gradient(135deg,color-mix(in srgb,var(--purple) 45%,#101827),color-mix(in srgb,var(--cyan) 25%,#101827)); }
@@ -172,8 +176,9 @@ body[data-theme] .auth-screen { background:radial-gradient(circle at 15% 10%,col
 @media(max-width:650px){
  .app {flex-direction:column;}
  .sidebar {position:sticky;inset:auto;top:0;width:100%;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);z-index:4;}
- .sidebar .logo {font-size:21px;padding:4px 8px;}
+ .sidebar .logo {font-size:21px;padding:4px 8px;justify-content:center;gap:7px;}
  .sidebar .logo span {font-size:inherit;}
+ .sidebar .logo img {width:28px;height:28px;}
  .nav {display:flex;overflow-x:auto;gap:4px;scrollbar-width:thin;padding-bottom:4px;}
  .nav button {width:auto;flex:none;font-size:12px;padding:10px;white-space:nowrap;}
  .main {margin:0;width:100%;padding:16px 12px;min-width:0;}

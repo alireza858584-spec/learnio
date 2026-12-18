@@ -9,7 +9,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
     t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
     for(let i=0;i<300;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===299)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
-    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6,7,8,9]);
+    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6,7,8,9,10]);
     async function call(url,{method='GET',body,cookie,origin}={}){const r=await fetch(base+url,{method,headers:{...(cookie?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{}),...(origin?{origin}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
     async function register(name){const r=await call('/api/auth/register',{method:'POST',body:{name,email:name+'@example.test',password:'test-password-123'}});assert.equal(r.status,201,JSON.stringify(r.data));return {cookie:r.cookie,id:r.data.user.id};}
     const student=await register('student'),teacher=await register('teacher'),other=await register('other'),admin=await register('administrator');
@@ -254,6 +254,28 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const unfeatured=await call('/api/platform/gifts/received/'+giftEntryId+'/feature',{cookie:student.cookie,method:'POST'});assert.equal(unfeatured.status,200);assert.equal(unfeatured.data.received[0].featured,0);
     const profileState=await call('/api/platform/profile',{cookie:student.cookie});assert.equal(profileState.status,200);assert.equal(profileState.data.user.id,student.id);assert.equal(profileState.data.tutor.role,'student');
     assert.equal(db.prepare('SELECT SUM(amount) n FROM xp_ledger WHERE user_id=?').get(learner.id).n,-180);
+    // Email verification: a 6-digit code is sent to the account email; wrong codes fail; the right code verifies.
+    const codeReq=await call('/api/auth/email/verify/request',{cookie:other.cookie,method:'POST',body:{}});
+    assert.equal(codeReq.status,200,JSON.stringify(codeReq.data));assert.match(codeReq.data.devCode,/^\d{6}$/);assert.equal(codeReq.data.sent,false);
+    const wrongCode=String((Number(codeReq.data.devCode)+1)%1000000).padStart(6,'0');
+    assert.equal((await call('/api/auth/email/verify/confirm-code',{cookie:other.cookie,method:'POST',body:{code:wrongCode}})).status,400);
+    const codeOk=await call('/api/auth/email/verify/confirm-code',{cookie:other.cookie,method:'POST',body:{code:codeReq.data.devCode}});
+    assert.equal(codeOk.status,200,JSON.stringify(codeOk.data));assert.equal(codeOk.data.verified,true);
+    assert.ok((await call('/api/auth/me',{cookie:other.cookie})).data.user.email_verified_at);
+    // Level system: lifetime XP sets the level; each level-up grants a timed XP boost (2x for 1 hour at level 2).
+    const leveler=await register('leveler');
+    db.prepare('UPDATE users SET xp=299, lifetime_xp=299, level=1 WHERE id=?').run(leveler.id);
+    const lq1=await call('/api/platform/author/courses/'+cid+'/questions',{cookie:teacher.cookie,method:'POST',body:{title:'Level up quiz one',description:'2 + 2 = ?',type:'choice',options:['3','4'],answer:'4',xpReward:10}});assert.equal(lq1.status,201,JSON.stringify(lq1.data));
+    const lv1=await call('/api/exercises/'+lq1.data.id+'/submit',{cookie:leveler.cookie,method:'POST',body:{code:'4'}});assert.equal(lv1.status,200,JSON.stringify(lv1.data));
+    assert.equal(lv1.data.xpAwarded,10);assert.equal(lv1.data.levelUp,true);assert.equal(lv1.data.level,2);assert.equal(lv1.data.levelReward.multiplier,2);assert.equal(lv1.data.levelReward.hours,1);assert.equal(lv1.data.levelReward.label,'2× XP for 1 hour');
+    const lq2=await call('/api/platform/author/courses/'+cid+'/questions',{cookie:teacher.cookie,method:'POST',body:{title:'Level up quiz two',description:'3 + 1 = ?',type:'choice',options:['3','4'],answer:'4',xpReward:10}});assert.equal(lq2.status,201);
+    const lv2=await call('/api/exercises/'+lq2.data.id+'/submit',{cookie:leveler.cookie,method:'POST',body:{code:'4'}});assert.equal(lv2.status,200,JSON.stringify(lv2.data));
+    assert.equal(lv2.data.xpAwarded,20);assert.equal(lv2.data.xpMultiplier,2);assert.equal(lv2.data.level,2);assert.equal(lv2.data.levelUp,false);
+    const levels=await call('/api/platform/levels',{cookie:leveler.cookie});assert.equal(levels.status,200,JSON.stringify(levels.data));
+    assert.equal(levels.data.level,2);assert.equal(levels.data.lifetimeXp,329);assert.equal(levels.data.boost.multiplier,2);assert.equal(levels.data.progress.nextLevelXp,900);assert.equal(levels.data.rewards[0].label,'2× XP for 1 hour');assert.equal(levels.data.rewards[1].label,'2× XP for 2 hours');
+    const dash=await call('/api/dashboard',{cookie:leveler.cookie});assert.equal(dash.data.stats.level,2);assert.equal(dash.data.stats.levelProgress.level,2);assert.equal(dash.data.stats.boost.multiplier,2);
+    // Spending XP keeps the level (it is based on lifetime XP).
+    const spend=await call('/api/platform/rewards/title-explorer/redeem',{cookie:leveler.cookie,method:'POST'});assert.equal(spend.status,200,JSON.stringify(spend.data));assert.equal(spend.data.level,2);
     assert.equal((await call('/api/auth/logout',{cookie:student.cookie,method:'POST'})).status,200);assert.equal((await call('/api/auth/me',{cookie:student.cookie})).status,401);
-    assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,5);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
+    assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,6);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
 });

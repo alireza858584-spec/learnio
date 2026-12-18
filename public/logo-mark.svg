@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Learnio logo">
+  <defs>
+    <linearGradient id="lio-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d2554"/>
+      <stop offset="1" stop-color="#0e1426"/>
+    </linearGradient>
+    <linearGradient id="lio-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset=".55" stop-color="#8b72ff"/>
+      <stop offset="1" stop-color="#51d6d0"/>
+    </linearGradient>
+    <linearGradient id="lio-page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d9e4ff"/>
+    </linearGradient>
+    <linearGradient id="lio-code" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6c4dff"/>
+      <stop offset="1" stop-color="#0f9d98"/>
+    </linearGradient>
+    <filter id="lio-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.6"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#lio-bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="16.25" fill="none" stroke="url(#lio-edge)" stroke-width="1.5" opacity=".9"/>
+  <circle cx="32" cy="31" r="18" fill="#8b72ff" opacity=".3" filter="url(#lio-glow)"/>
+  <!-- open book -->
+  <path d="M32 22.5 C27 19 20.5 18.5 15 20 V41.5 C20.5 40 27 40.5 32 44 Z" fill="url(#lio-page)"/>
+  <path d="M32 22.5 C37 19 43.5 18.5 49 20 V41.5 C43.5 40 37 40.5 32 44 Z" fill="url(#lio-page)" opacity=".92"/>
+  <path d="M32 22.5 V44" stroke="#aab8ff" stroke-width="1.6"/>
+  <!-- code brackets and slash on the pages -->
+  <path d="M25.6 27 L21 32 L25.6 37" fill="none" stroke="url(#lio-code)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38.4 27 L43 32 L38.4 37" fill="none" stroke="url(#lio-code)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.4 25.5 L29.6 38.5" stroke="#8b72ff" stroke-width="2.3" stroke-linecap="round"/>
+  <!-- spark -->
+  <path d="M49.5 9 L50.9 13.1 L55 14.5 L50.9 15.9 L49.5 20 L48.1 15.9 L44 14.5 L48.1 13.1 Z" fill="#51d6d0"/>
+  <circle cx="16.5" cy="12" r="1.6" fill="#a78bfa"/>
+</svg>

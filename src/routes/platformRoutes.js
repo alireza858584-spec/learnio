@@ -12,6 +12,7 @@ const {listRewards,redeemReward,equipReward}=require('../services/rewards');
 const {getSubscriptionState,requestSubscription,listSubscriptionRequests,resolveSubscriptionRequest}=require('../services/subscription');
 const {getTutorState,requestTutorUpgrade,listTutorRequests,resolveTutorRequest}=require('../services/tutorUpgrade');
 const {giftState,sendGift,toggleFeaturedGift}=require('../services/gifts');
+const {levelProgress,activeBoost,rewardTable}=require('../services/levels');
 const router = express.Router();
 router.use(authenticate);
 const role = (...roles) => (req,res,next) => roles.includes(req.user.role) ? next() : res.status(403).json({error:'Permission denied.'});
@@ -154,10 +155,16 @@ for(const action of ['approve','reject'])router.post('/admin/tutor-requests/:id/
     try{res.json(resolveTutorRequest(db,req.user.id,req.params.id,action));}
     catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message});next(error);}
 });
-router.get('/profile',(req,res)=>{
-    const user=db.prepare('SELECT id,name,email,role,xp,level,active_title,active_theme,email_verified_at,created_at FROM users WHERE id=?').get(req.user.id);
+router.get('/levels',(req,res)=>{
+    const user=db.prepare('SELECT xp,level,lifetime_xp FROM users WHERE id=?').get(req.user.id);
     if(!user)return notFound(res);
-    res.json({user,tutor:getTutorState(db,req.user.id)});
+    const lifetime=Number(user.lifetime_xp)||0;
+    res.json({xp:Number(user.xp)||0,lifetimeXp:lifetime,level:Number(user.level)||1,progress:levelProgress(lifetime),boost:activeBoost(db,req.user.id),rewards:rewardTable(10)});
+});
+router.get('/profile',(req,res)=>{
+    const user=db.prepare('SELECT id,name,email,role,xp,level,lifetime_xp,active_title,active_theme,email_verified_at,created_at FROM users WHERE id=?').get(req.user.id);
+    if(!user)return notFound(res);
+    res.json({user,tutor:getTutorState(db,req.user.id),levels:{progress:levelProgress(Number(user.lifetime_xp)||0),boost:activeBoost(db,req.user.id)}});
 });
 router.get('/gifts',(req,res)=>res.json(giftState(db,req.user.id)));
 router.post('/gifts/received/:id/feature',rateLimit({windowMs:60000,limit:30,keyGenerator:req=>req.user.id}),(req,res,next)=>{

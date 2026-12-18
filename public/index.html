@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learnio | Learn by Building</title>
+<link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
 :root{--bg:#0b1020;--panel:#121a2e;--line:#26334e;--text:#f2f5fc;--muted:#9aa8c2;--purple:#8b72ff;--cyan:#51d6d0;--green:#5cda9b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif}button{cursor:pointer;font:inherit;border:0}.app{display:flex;min-height:100vh}.sidebar{width:235px;background:#0e1527;border-right:1px solid var(--line);padding:25px 15px;position:fixed;inset:0 auto 0 0;z-index:3}.logo{font:700 27px 'Space Grotesk';padding:5px 12px 32px}.logo span{color:var(--purple)}.nav-label{font-size:10px;color:#65738f;font-weight:800;letter-spacing:1.5px;padding:15px 12px 8px}.nav button{width:100%;padding:12px;border-radius:10px;background:transparent;color:var(--muted);text-align:left;margin:2px 0}.nav button:hover,.nav button.active{background:#202b45;color:white}.main{margin-left:235px;width:calc(100% - 235px);padding:28px 35px;max-width:1600px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}.muted{color:var(--muted)}.small{font-size:12px}h1,h2{font-family:'Space Grotesk'}h1{font-size:30px;margin:0 0 8px}h2{font-size:19px;margin:0 0 18px}.sub{color:var(--muted);margin-bottom:25px}.grid{display:grid;gap:17px}.stats{grid-template-columns:repeat(4,1fr);margin:23px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:20px}.stat-value{font:700 27px 'Space Grotesk';margin:10px 0}.stat-label{font-size:12px;color:var(--muted)}.two{grid-template-columns:1.5fr 1fr}.courses{grid-template-columns:repeat(3,1fr)}.course{padding:0;overflow:hidden;cursor:pointer}.art{height:115px;background:linear-gradient(135deg,#382f72,#1b3153);display:flex;justify-content:space-around;align-items:center;font-size:42px}.course-body{padding:17px}.tag{font-size:10px;color:var(--cyan);letter-spacing:1px}.progress{height:6px;background:#27334c;border-radius:10px;margin:12px 0;overflow:hidden}.progress span{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--cyan))}.btn{background:var(--purple);color:white;border-radius:9px;padding:11px 16px;font-weight:700;font-size:12px}.secondary{background:#25314b;color:white;border:1px solid #36435f}.hero{padding:25px;border-radius:17px;background:linear-gradient(115deg,#282253,#182b4b);border:1px solid #3b426f;display:flex;justify-content:space-between;align-items:center}.hero-art{font-size:65px}.lesson{padding:13px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}.lesson:last-child{border:0}.lesson-icon{width:35px;height:35px;border-radius:9px;background:#24314b;display:grid;place-items:center}.page{display:none}.page.active{display:block}.exercise{display:grid;grid-template-columns:1fr 1fr;gap:17px}.code{width:100%;height:260px;background:#080e1b;border:1px solid #2b3956;border-radius:10px;color:#b8e7db;padding:15px;font:13px/1.7 Consolas,monospace}.output{background:#080e1b;border:1px solid var(--line);border-radius:10px;padding:15px;min-height:100px;color:var(--green);white-space:pre-wrap}.messages{height:340px;overflow:auto}.bubble{padding:12px;background:#202d49;border-radius:12px;margin:10px 0;font-size:13px;max-width:85%;line-height:1.6}.bubble.me{margin-left:auto;background:#4c408e}.chat-input{display:flex;gap:8px}.chat-input input{flex:1;min-width:0;background:#0b1222;border:1px solid var(--line);padding:12px;border-radius:9px;color:white}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.toast{position:fixed;bottom:20px;right:20px;background:#263653;padding:14px;border-radius:10px;display:none;z-index:5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif}button{cursor:pointer;font:inherit;border:0}.app{display:flex;min-height:100vh}.sidebar{width:235px;background:#0e1527;border-right:1px solid var(--line);padding:25px 15px;position:fixed;inset:0 auto 0 0;z-index:3}.logo{display:flex;align-items:center;gap:9px;font:700 27px 'Space Grotesk';padding:5px 12px 32px}.logo img{width:36px;height:36px;display:block;filter:drop-shadow(0 5px 12px #8b72ff66)}.logo span{color:var(--purple)}.nav-label{font-size:10px;color:#65738f;font-weight:800;letter-spacing:1.5px;padding:15px 12px 8px}.nav button{width:100%;padding:12px;border-radius:10px;background:transparent;color:var(--muted);text-align:left;margin:2px 0}.nav button:hover,.nav button.active{background:#202b45;color:white}.main{margin-left:235px;width:calc(100% - 235px);padding:28px 35px;max-width:1600px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}.muted{color:var(--muted)}.small{font-size:12px}h1,h2{font-family:'Space Grotesk'}h1{font-size:30px;margin:0 0 8px}h2{font-size:19px;margin:0 0 18px}.sub{color:var(--muted);margin-bottom:25px}.grid{display:grid;gap:17px}.stats{grid-template-columns:repeat(4,1fr);margin:23px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:20px}.stat-value{font:700 27px 'Space Grotesk';margin:10px 0}.stat-label{font-size:12px;color:var(--muted)}.two{grid-template-columns:1.5fr 1fr}.courses{grid-template-columns:repeat(3,1fr)}.course{padding:0;overflow:hidden;cursor:pointer}.art{height:115px;background:linear-gradient(135deg,#382f72,#1b3153);display:flex;justify-content:space-around;align-items:center;font-size:42px}.course-body{padding:17px}.tag{font-size:10px;color:var(--cyan);letter-spacing:1px}.progress{height:6px;background:#27334c;border-radius:10px;margin:12px 0;overflow:hidden}.progress span{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--cyan))}.btn{background:var(--purple);color:white;border-radius:9px;padding:11px 16px;font-weight:700;font-size:12px}.secondary{background:#25314b;color:white;border:1px solid #36435f}.hero{padding:25px;border-radius:17px;background:linear-gradient(115deg,#282253,#182b4b);border:1px solid #3b426f;display:flex;justify-content:space-between;align-items:center}.hero-art{font-size:65px}.lesson{padding:13px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}.lesson:last-child{border:0}.lesson-icon{width:35px;height:35px;border-radius:9px;background:#24314b;display:grid;place-items:center}.page{display:none}.page.active{display:block}.exercise{display:grid;grid-template-columns:1fr 1fr;gap:17px}.code{width:100%;height:260px;background:#080e1b;border:1px solid #2b3956;border-radius:10px;color:#b8e7db;padding:15px;font:13px/1.7 Consolas,monospace}.output{background:#080e1b;border:1px solid var(--line);border-radius:10px;padding:15px;min-height:100px;color:var(--green);white-space:pre-wrap}.messages{height:340px;overflow:auto}.bubble{padding:12px;background:#202d49;border-radius:12px;margin:10px 0;font-size:13px;max-width:85%;line-height:1.6}.bubble.me{margin-left:auto;background:#4c408e}.chat-input{display:flex;gap:8px}.chat-input input{flex:1;min-width:0;background:#0b1222;border:1px solid var(--line);padding:12px;border-radius:9px;color:white}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.toast{position:fixed;bottom:20px;right:20px;background:#263653;padding:14px;border-radius:10px;display:none;z-index:5}
 @media(max-width:950px){.stats{grid-template-columns:repeat(2,1fr)}.courses{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
 @media(max-width:650px){.sidebar{width:62px;padding:15px 6px}.logo{font-size:0;padding:10px}.logo span{font-size:24px}.nav-label{display:none}.nav button{font-size:0;text-align:center;padding:14px 2px}.main{margin-left:62px;width:calc(100% - 62px);padding:18px 12px}.courses,.exercise{grid-template-columns:1fr}.hero-art{display:none}}
 
@@ -45,7 +46,14 @@ body.authenticated #authScreen {
 }
 
 .auth-logo {
-    padding: 0 0 25px;
+    justify-content: center;
+    gap: 11px;
+    padding: 0 0 22px;
+    font-size: 34px;
+}
+.auth-logo img {
+    width: 48px;
+    height: 48px;
 }
 
 .auth-card h1 {
@@ -184,7 +192,7 @@ body.session-checking::before {
 <body class="session-checking">
 <div id="authScreen" class="auth-screen">
   <div class="auth-card">
-    <div class="logo auth-logo">learn<span>io.</span></div>
+    <div class="logo auth-logo"><img src="/logo-mark.svg" alt="Learnio logo"><div>learn<span>io.</span></div></div>
 
     <div class="tag">YOUR LEARNING JOURNEY STARTS HERE</div>
 
@@ -260,7 +268,7 @@ body.session-checking::before {
 </div>
 <div class="app">
 <aside class="sidebar">
-<div class="logo">learn<span>io.</span></div>
+<div class="logo"><img src="/logo-mark.svg" alt="Learnio logo"><div>learn<span>io.</span></div></div>
 <div class="nav-label">LEARNING</div>
 <nav class="nav">
 <button class="active" data-page="dashboard">Dashboard</button>
@@ -270,7 +278,6 @@ body.session-checking::before {
 <button data-page="ai">AI Tutor</button>
 <button data-page="premium">Premium</button>
 <button data-page="gifts">Gifts</button>
-<button data-page="profile">Profile</button>
 <button id="instructorNav" data-page="instructor" hidden>Instructor panel</button>
 <button id="assignmentsNav" data-page="assignments" hidden>Assignments</button>
 <button id="adminNav" data-page="admin" hidden>Admin panel</button>
@@ -299,7 +306,7 @@ body.session-checking::before {
         <div class="card">
             <div class="stat-label">CURRENT LEVEL</div>
             <div class="stat-value" id="level">Level 1</div>
-            <div class="small muted">Current account level</div>
+            <div class="small muted" id="levelHint">Current account level</div>
         </div>
         <div class="card">
             <div class="stat-label">COMPLETED EXERCISES</div>
@@ -748,9 +755,14 @@ async function submitAuth(event) {
 
         notify(
             isRegister
-                ? 'Account created successfully.'
+                ? (data.verification && data.verification.devCode
+                    ? 'Account created. Verification code: ' + data.verification.devCode
+                    : 'Account created. Check your email for the verification code.')
                 : 'Signed in successfully.'
         );
+        if (isRegister) {
+            go('settings');
+        }
 
     } catch (error) {
         errorBox.textContent =
@@ -945,6 +957,21 @@ async function loadDashboard() {
         if (levelElement) {
             levelElement.textContent =
                 'Level ' + (Number(stats.level) || 1);
+        }
+
+        const hintElement = document.getElementById('levelHint');
+        if (hintElement) {
+            const lp = stats.levelProgress;
+            const boost = stats.boost;
+            if (boost) {
+                hintElement.textContent =
+                    '⚡ ' + boost.multiplier + '× XP boost until ' +
+                    new Date(boost.expiresAt).toLocaleTimeString();
+            } else if (lp) {
+                hintElement.textContent =
+                    lp.xpNeeded + ' XP to Level ' + (lp.level + 1) +
+                    (lp.nextReward ? ' · Reward: ' + lp.nextReward.label : '');
+            }
         }
 
         if (completedElement) {
@@ -2236,10 +2263,21 @@ async function runCode() {
         xp.textContent =
             'XP earned this submission: +' +
             data.xpAwarded +
+            (data.xpMultiplier > 1 ? ' (' + data.xpMultiplier + '× level boost)' : '') +
             ' | Total XP: ' +
             data.totalXp;
 
         results.appendChild(xp);
+
+        if (data.levelUp) {
+            const levelUp = document.createElement('div');
+            levelUp.style.marginTop = '8px';
+            levelUp.style.color = 'var(--green)';
+            levelUp.style.fontWeight = '700';
+            levelUp.textContent = '🎉 Level up! You reached Level ' + data.level +
+                (data.levelReward ? ' — reward: ' + data.levelReward.label : '');
+            results.appendChild(levelUp);
+        }
 
         const attempts = document.createElement('div');
 
@@ -2263,13 +2301,27 @@ async function runCode() {
 
             document.getElementById('level').textContent =
                 'Level ' + data.level;
+
+            const hintElement = document.getElementById('levelHint');
+            if (hintElement) {
+                if (data.boost) {
+                    hintElement.textContent = '⚡ ' + data.boost.multiplier + '× XP boost until ' +
+                        new Date(data.boost.expiresAt).toLocaleTimeString();
+                } else if (data.levelProgress) {
+                    hintElement.textContent = data.levelProgress.xpNeeded + ' XP to Level ' +
+                        (data.levelProgress.level + 1) +
+                        (data.levelProgress.nextReward ? ' · Reward: ' + data.levelProgress.nextReward.label : '');
+                }
+            }
         }
 
         if (data.status === 'passed') {
             notify(
-                data.xpAwarded > 0
-                    ? 'Excellent! Exercise completed. XP awarded.'
-                    : 'All tests passed. XP was already awarded.'
+                data.levelUp
+                    ? 'Level up! You reached Level ' + data.level + (data.levelReward ? ' — ' + data.levelReward.label : '')
+                    : data.xpAwarded > 0
+                        ? 'Excellent! Exercise completed. XP awarded.'
+                        : 'All tests passed. XP was already awarded.'
             );
         } else {
             notify('Some tests failed. Review the results and try again.');

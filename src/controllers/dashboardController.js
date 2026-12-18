@@ -1,10 +1,11 @@
 const db = require('../database');
 const {getCourseProgress}=require('../services/courseProgress');
+const {levelProgress,activeBoost}=require('../services/levels');
 
 function getDashboard(req, res, next) {
     try {
         const user = db.prepare(`
-            SELECT id, name, xp, level
+            SELECT id, name, xp, level, lifetime_xp
             FROM users
             WHERE id = ?
         `).get(req.user.id);
@@ -104,6 +105,9 @@ function getDashboard(req, res, next) {
         const stats = {
             xp: Number(user.xp) || 0,
             level: Number(user.level) || 1,
+            lifetimeXp: Number(user.lifetime_xp) || 0,
+            levelProgress: levelProgress(Number(user.lifetime_xp) || 0),
+            boost: activeBoost(db, req.user.id),
             completedExercises:
                 Number(exerciseStats.completed_exercises) || 0,
             totalExercises: Number(totalExercises) || 0,
@@ -122,7 +126,8 @@ function getDashboard(req, res, next) {
                 id: user.id,
                 name: user.name,
                 xp: stats.xp,
-                level: stats.level
+                level: stats.level,
+                lifetime_xp: stats.lifetimeXp
             },
             stats,
             courses,

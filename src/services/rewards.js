@@ -53,7 +53,8 @@ function redeemReward(db, userId, rewardId) {
         }
         const entry = db.prepare('INSERT OR IGNORE INTO xp_ledger(user_id, source_key, amount) VALUES (?, ?, ?)').run(userId, 'reward:' + reward.id, -reward.cost);
         if (!entry.changes) throw Object.assign(new Error('Reward already redeemed.'), { status: 409 });
-        db.prepare('UPDATE users SET xp = xp - ?, level = MAX(level, 1 + CAST((xp - ?) / 1000 AS INTEGER)) WHERE id = ?').run(reward.cost, reward.cost, userId);
+        // Spending XP never lowers the level; level is based on lifetime earned XP.
+        db.prepare('UPDATE users SET xp = xp - ? WHERE id = ?').run(reward.cost, userId);
         db.prepare('INSERT INTO user_rewards(user_id, reward_id) VALUES (?, ?)').run(userId, reward.id);
         // Equip the new reward immediately so the learner sees it.
         if (reward.type === 'theme') db.prepare('UPDATE users SET active_theme = ? WHERE id = ?').run(reward.value, userId);

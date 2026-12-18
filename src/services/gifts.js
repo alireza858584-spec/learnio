@@ -35,7 +35,7 @@ function sendGift(db, senderId, giftId, recipientEmail, message = '') {
         const self = recipient.id === senderId;
         const entryId = randomUUID();
         db.prepare('INSERT INTO xp_ledger(user_id, source_key, amount) VALUES (?, ?, ?)').run(senderId, 'gift:' + entryId, -gift.priceXp);
-        db.prepare('UPDATE users SET xp = xp - ?, level = MAX(level, 1 + CAST((xp - ?) / 1000 AS INTEGER)) WHERE id = ?').run(gift.priceXp, gift.priceXp, senderId);
+        db.prepare('UPDATE users SET xp = xp - ? WHERE id = ?').run(gift.priceXp, senderId);
         db.prepare('INSERT INTO user_gifts(id,gift_id,sender_id,recipient_id,message) VALUES (?,?,?,?,?)').run(entryId, gift.id, senderId, recipient.id, message);
         db.prepare('INSERT INTO notifications(id,user_id,message) VALUES (?,?,?)').run(randomUUID(), recipient.id, self ? `You added a ${gift.name} gift to your collection.` : `${sender.name || 'A learner'} sent you a ${gift.name} gift.`);
         return giftState(db, senderId);
