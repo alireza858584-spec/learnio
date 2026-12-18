@@ -93,7 +93,20 @@ const migrations = [
             const x = Math.max(0, Number(row.lifetime_xp) || 0);
             update.run(Math.max(1, Math.floor((1 + Math.sqrt(1 + (8 * x) / 300)) / 2)), row.id);
         }
-    }}
+    }},
+    {version:11,up(db){db.exec(`
+        CREATE TABLE friendships (
+            id TEXT PRIMARY KEY,
+            requester_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            addressee_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','blocked')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(requester_id, addressee_id)
+        );
+        CREATE INDEX friendships_requester ON friendships(requester_id, status);
+        CREATE INDEX friendships_addressee ON friendships(addressee_id, status);
+    `);}}
 ];
 function migrate(db) {
     db.exec('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');

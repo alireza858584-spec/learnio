@@ -147,7 +147,11 @@ const platform = (()=>{
             };
             cat.addEventListener('change',render);search.addEventListener('input',render);render();
         } else if(id==='profile'){
-            const [p,rw,gd]=await Promise.all([request('/profile'),request('/rewards'),request('/gifts')]);
+            const targetId=window.__profileTargetId;
+            const profilePath=targetId?('/users/'+encodeURIComponent(targetId)+'/profile'):('/profile');
+            const p=await request(profilePath);
+            const rw=targetId?{rewards:[],activeTitle:p.user.active_title}:await request('/rewards');
+            const gd=targetId?{received:[]}:(await request('/gifts'));
             const u=p.user,t=p.tutor;
             const hero=el('div',undefined,'profile-hero');
             const av=el('div',(u.name||'L').trim().charAt(0).toUpperCase()||'L','profile-avatar');hero.append(av);
@@ -167,6 +171,34 @@ const platform = (()=>{
             if(!gd.received.length)info(collection,'No gifts yet. Open the Gifts shop to buy one for yourself or receive one from a friend.');
             else{const grid=el('div',undefined,'gifts-grid');for(const r of gd.received){const c=receivedGiftCard(gd,r,true,async entryId=>{const res=await request('/gifts/received/'+encodeURIComponent(entryId)+'/feature','POST');updateXp(res.xp);notify('Profile showcase updated.');await view(id);});if(c)grid.append(c);}collection.append(grid);}
             btn(collection,'Open Gifts shop',async()=>{go('gifts');});
+        } else if(id==='friends'){
+            const d=await request('/friends');
+            const searchCard=card(content,'Find a friend');
+            const emailField=field(searchCard,'Friend email','email');emailField.required=false;emailField.placeholder='friend@example.com';
+            btn(searchCard,'Send request',async()=>{if(!emailField.value.trim())return;const r=await request('/friends/request','POST',{email:emailField.value.trim()});notify(r.accepted?'You are now friends!':r.alreadyFriends?'Already friends.': 'Request sent.');emailField.value='';await view(id);});
+            const incomingCard=card(content,'Incoming requests ('+d.incoming.length+')');
+            if(!d.incoming.length)info(incomingCard,'No incoming requests.');
+            for(const r of d.incoming){const row=el('div',undefined,'profile-title-row');row.append(el('strong',r.name));info(row,`${r.email} · Level ${r.level||1} · ${Number(r.xp||0).toLocaleString()} XP`);const a=btn(row,'Accept',async()=>{await request('/friends/'+r.request_id+'/accept','POST');notify('Friend added.');await view(id);});const de=btn(row,'Decline',async()=>{await request('/friends/'+r.request_id+'/decline','POST');notify('Request declined.');await view(id);});incomingCard.append(row);}
+            const outgoingCard=card(content,'Sent requests ('+d.outgoing.length+')');
+            if(!d.outgoing.length)info(outgoingCard,'No pending sent requests.');
+            for(const r of d.outgoing){const row=el('div',undefined,'profile-title-row');row.append(el('strong',r.name));info(row,`${r.email} · Level ${r.level||1}`);outgoingCard.append(row);}
+            const friendsCard=card(content,'Your friends ('+d.friends.length+')');
+            if(!d.friends.length)info(friendsCard,'No friends yet. Send a request by email.');
+            const grid=el('div',undefined,'gifts-grid');
+            for(const f of d.friends){const c=el('div',undefined,'card');c.append(el('h3',f.name));info(c,`${f.email} · ${f.role} · Level ${f.level||1} · ${Number(f.xp||0).toLocaleString()} XP`);if(f.active_title)c.append(el('div',f.active_title,'title-badge'));btn(c,'View profile',async()=>{go('profile',{userId:f.id});});btn(c,'Remove',async()=>{if(!window.confirm('Remove '+f.name+' from friends?'))return;await request('/friends/'+f.friendship_id,'DELETE');notify('Friend removed.');await view(id);});
+            friendsCard.append(c);}
+            if(d.friends.length)friendsCard.append(grid);
+        } else if(id==='leaderboard'){
+            const scopeSel=el('select');for(const o of ['global','friends']){const opt=el('option',o);opt.value=o;scopeSel.append(opt);}scopeSel.value='global';scopeSel.style.margin='8px 0';
+            const head=card(content,'Leaderboard');head.append(scopeSel);
+            const table=el('div');content.append(table);
+            const load=async()=>{table.replaceChildren(el('p','Loading…','muted'));
+                const d=await request('/leaderboard?scope='+scopeSel.value);
+                table.replaceChildren();
+                if(!d.leaderboard.length){info(table,'No entries.');return;}
+                for(const r of d.leaderboard){const row=el('div',undefined,'profile-title-row');row.append(el('strong','#'+r.rank+' '+r.name));row.append(el('span',`Level ${r.level} · ${r.lifetimeXp.toLocaleString()} XP lifetime${r.activeTitle?' · '+r.activeTitle:''}`,'muted small'));if(r.id===currentUser.id)row.style.fontWeight='bold';btn(row,'View profile',async()=>{go('profile',{userId:r.id});});table.append(row);}
+            };
+            scopeSel.addEventListener('change',load);await load();
         } else if(id==='assignments'){
             const join=card(content,'Join a classroom');const code=field(join,'Enrollment code');btn(join,'Join',async()=>{await request('/classrooms/join','POST',{code:code.value.trim()});notify('Classroom joined.');await view(id);});
             const d=await request('/assignments');if(!d.assignments.length)info(content,'No assignments yet.');for(const a of d.assignments){const c=card(content,a.title);info(c,`${a.classroom} · Due ${new Date(a.due_at).toLocaleString()} · Best score ${a.bestScore??'—'}`);info(c,a.description);if(a.feedback)info(c,'Instructor feedback: '+a.feedback);const code=field(c,'Python solution','textarea',a.starter_code||'');code.className='code';btn(c,'Submit assignment',async()=>{const r=await request('/assignments/'+encodeURIComponent(a.id)+'/submit','POST',{code:code.value});notify(`${r.status}: ${r.score}%`);await view(id);});}

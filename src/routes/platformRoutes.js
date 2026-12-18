@@ -193,6 +193,84 @@ router.put('/admin/users/:id/membership',admin,(req,res)=>{
 });
 router.get('/entitlements',(req,res)=>res.json({features:db.prepare('SELECT feature,expires_at FROM entitlements WHERE user_id=? AND expires_at>?').all(req.user.id,Date.now()),paymentsEnabled:false}));
 // SQLite rejects duplicates atomically, including concurrent requests. Do not expose SQL errors.
+// Friends and leaderboard
+router.get('/friends',(req,res)=>{
+    const uid=req.user.id;
+    const userCols='id,name,email,role,xp,level,active_title,active_theme,created_at';
+    const friends=db.prepare(`SELECT f.id AS friendship_id,u.id,u.name,u.email,u.role,u.xp,u.level,u.active_title,u.active_theme FROM friendships f JOIN users u ON (u.id=CASE WHEN f.requester_id=? THEN f.addressee_id ELSE f.requester_id END) WHERE (f.requester_id=? OR f.addressee_id=?) AND f.status='accepted' ORDER BY u.name`).all(uid,uid,uid);
+    const incoming=db.prepare(`SELECT f.id AS request_id, u.id,u.name,u.email,u.xp,u.level,u.active_title FROM friendships f JOIN users u ON u.id=f.requester_id WHERE f.addressee_id=? AND f.status='pending' ORDER BY f.created_at DESC`).all(uid);
+    const outgoing=db.prepare(`SELECT f.id AS request_id, u.id,u.name,u.email,u.xp,u.level,u.active_title FROM friendships f JOIN users u ON u.id=f.addressee_id WHERE f.requester_id=? AND f.status='pending' ORDER BY f.created_at DESC`).all(uid);
+    res.json({friends,incoming,outgoing});
+});
+router.post('/friends/request',rateLimit({windowMs:60000,limit:20,keyGenerator:req=>req.user.id}),(req,res)=>{
+    const p=parse(z.object({email:z.string().trim().email().max(254).optional(),userId:z.string().trim().max(100).optional()}),req,res);if(!p)return;
+    let target=null;
+    if(p.email) target=db.prepare('SELECT id,name,email FROM users WHERE lower(email)=lower(?)').get(p.email);
+    else if(p.userId) target=db.prepare('SELECT id,name,email FROM users WHERE id=?').get(p.userId);
+    if(!target)return notFound(res);
+    if(target.id===req.user.id)return res.status(400).json({error:'You cannot add yourself.'});
+    // existing either direction
+    const existing=db.prepare('SELECT id,status,requester_id,addressee_id FROM friendships WHERE (requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?)').get(req.user.id,target.id,target.id,req.user.id);
+    if(existing){
+        if(existing.status==='accepted') return res.json({ok:true,alreadyFriends:true});
+        if(existing.status==='pending'){
+            // if reverse pending, accept
+            if(existing.requester_id===target.id && existing.addressee_id===req.user.id){
+                db.prepare("UPDATE friendships SET status='accepted',updated_at=CURRENT_TIMESTAMP WHERE id=?").run(existing.id);
+                notify(existing.requester_id,'Your friend request was accepted.');
+                return res.json({ok:true,accepted:true});
+            }
+            return res.status(409).json({error:'Friend request already pending.'});
+        }
+        return res.status(409).json({error:'Friendship exists.'});
+    }
+    const fid=randomUUID();
+    db.prepare('INSERT INTO friendships(id,requester_id,addressee_id,status) VALUES (?,?,?,?)').run(fid,req.user.id,target.id,'pending');
+    notify(target.id, (req.user.name||'Someone')+' sent you a friend request.');
+    res.status(201).json({id:fid,ok:true});
+});
+router.post('/friends/:id/accept',(req,res)=>{
+    const f=db.prepare('SELECT * FROM friendships WHERE id=?').get(req.params.id);
+    if(!f||f.addressee_id!==req.user.id)return notFound(res);
+    if(f.status!=='pending')return res.status(409).json({error:'Request is not pending.'});
+    db.prepare("UPDATE friendships SET status='accepted',updated_at=CURRENT_TIMESTAMP WHERE id=?").run(f.id);
+    notify(f.requester_id,'Your friend request was accepted.');
+    res.json({ok:true});
+});
+router.post('/friends/:id/decline',(req,res)=>{
+    const f=db.prepare('SELECT * FROM friendships WHERE id=?').get(req.params.id);
+    if(!f||f.addressee_id!==req.user.id)return notFound(res);
+    db.prepare('DELETE FROM friendships WHERE id=?').run(f.id);
+    res.json({ok:true});
+});
+router.delete('/friends/:id',(req,res)=>{
+    const f=db.prepare('SELECT * FROM friendships WHERE id=?').get(req.params.id);
+    if(!f|| (f.requester_id!==req.user.id && f.addressee_id!==req.user.id))return notFound(res);
+    db.prepare('DELETE FROM friendships WHERE id=?').run(f.id);
+    res.json({ok:true});
+});
+router.get('/leaderboard',(req,res)=>{
+    const scope=req.query.scope==='friends'?'friends':'global';
+    const limit=Math.min(100,Math.max(1,Number(req.query.limit)||50));
+    let rows;
+    if(scope==='friends'){
+        const ids=[req.user.id].concat(db.prepare(`SELECT CASE WHEN requester_id=? THEN addressee_id ELSE requester_id END AS fid FROM friendships WHERE (requester_id=? OR addressee_id=?) AND status='accepted'`).all(req.user.id,req.user.id,req.user.id).map(r=>r.fid));
+        rows=db.prepare(`SELECT id,name,xp,level,lifetime_xp,active_title FROM users WHERE id IN (${ids.map(()=>'?').join(',')}) ORDER BY lifetime_xp DESC, xp DESC, name ASC LIMIT ?`).all(...ids,limit);
+    } else {
+        rows=db.prepare('SELECT id,name,xp,level,lifetime_xp,active_title FROM users WHERE account_status=\'active\' ORDER BY lifetime_xp DESC, xp DESC, name ASC LIMIT ?').all(limit);
+    }
+    const ranked=rows.map((r,i)=>({rank:i+1,id:r.id,name:r.name,xp:Number(r.xp)||0,level:Number(r.level)||1,lifetimeXp:Number(r.lifetime_xp)||0,activeTitle:r.active_title}));
+    res.json({scope,leaderboard:ranked});
+});
+router.get('/users/:id/profile',(req,res)=>{
+    const user=db.prepare('SELECT id,name,email,role,xp,level,lifetime_xp,active_title,active_theme,email_verified_at,created_at FROM users WHERE id=?').get(req.params.id);
+    if(!user)return notFound(res);
+    const tutor=getTutorState(db,req.params.id);
+    const featured=db.prepare(`SELECT ug.id,ug.gift_id,ug.sender_id,ug.recipient_id,ug.message,ug.created_at,u.name AS senderName FROM user_gifts ug JOIN users u ON u.id=ug.sender_id WHERE ug.recipient_id=? AND ug.id IN (SELECT gift_entry_id FROM profile_gifts WHERE user_id=?) ORDER BY ug.created_at DESC LIMIT 6`).all(req.params.id,req.params.id);
+    const gifts=featured.map(r=>({id:r.id,giftId:r.gift_id,senderId:r.sender_id,senderName:r.senderName,recipientId:r.recipient_id,message:r.message,createdAt:r.created_at,featured:true}));
+    res.json({user,levels:{progress:levelProgress(Number(user.lifetime_xp)||0),boost:activeBoost(db,req.params.id)},tutor,gifts});
+});
+
 router.use((err,req,res,next)=>{
     const messages={
         learnio_duplicate_classroom:'A classroom with this name already exists.',
