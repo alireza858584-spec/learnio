@@ -1,0 +1,180 @@
+{
+  "javascript": {
+    "introduction": {
+      "title": "Greeting Function",
+      "description": "Write a function named greet(name) that returns the text Hello, <name>! For example, greet('Ada') returns 'Hello, Ada!'.",
+      "functionName": "greet",
+      "starterCode": "function greet(name) {\n  // Return the greeting text\n}",
+      "xpReward": 40,
+      "cases": [
+        { "args": ["Ada"], "expected": "Hello, Ada!", "hidden": false },
+        { "args": ["Learnio"], "expected": "Hello, Learnio!", "hidden": false },
+        { "args": ["Sara"], "expected": "Hello, Sara!", "hidden": true },
+        { "args": ["Student"], "expected": "Hello, Student!", "hidden": true }
+      ]
+    },
+    "types-and-operators": {
+      "title": "Type Detector",
+      "description": "Write a function named typeName(value) that returns the JavaScript type of value as text. Use the typeof operator.",
+      "functionName": "typeName",
+      "starterCode": "function typeName(value) {\n  // Return the type name\n}",
+      "xpReward": 40,
+      "cases": [
+        { "args": [5], "expected": "number", "hidden": false },
+        { "args": ["hi"], "expected": "string", "hidden": false },
+        { "args": [true], "expected": "boolean", "hidden": true },
+        { "args": [null], "expected": "object", "hidden": true }
+      ]
+    },
+    "conditionals-and-loops": {
+      "title": "Sum of Even Numbers",
+      "description": "Write a function named sumEven(limit) that returns the sum of all even numbers from 1 to limit, including limit.",
+      "functionName": "sumEven",
+      "starterCode": "function sumEven(limit) {\n  // Add even numbers up to limit\n}",
+      "xpReward": 45,
+      "cases": [
+        { "args": [10], "expected": 30, "hidden": false },
+        { "args": [1], "expected": 0, "hidden": false },
+        { "args": [6], "expected": 12, "hidden": true },
+        { "args": [20], "expected": 110, "hidden": true }
+      ]
+    },
+    "functions-and-arrays": {
+      "title": "Double Every Number",
+      "description": "Write a function named doubleAll(numbers) that returns a new array with every number multiplied by 2.",
+      "functionName": "doubleAll",
+      "starterCode": "function doubleAll(numbers) {\n  // Return a new array\n}",
+      "xpReward": 45,
+      "cases": [
+        { "args": [[1, 2, 3]], "expected": [2, 4, 6], "hidden": false },
+        { "args": [[]], "expected": [], "hidden": false },
+        { "args": [[5, -2]], "expected": [10, -4], "hidden": true },
+        { "args": [[0]], "expected": [0], "hidden": true }
+      ]
+    }
+  },
+  "java": {
+    "introduction": {
+      "title": "Hello Java",
+      "description": "Write a complete Java program with a Main class and a main method that prints exactly: Hello, Java!",
+      "functionName": null,
+      "starterCode": "public class Main {\n    public static void main(String[] args) {\n        // Print the greeting\n    }\n}",
+      "xpReward": 40,
+      "cases": [
+        { "args": [], "expected": "Hello, Java!", "hidden": false },
+        { "args": [], "expected": "Hello, Java!", "hidden": true }
+      ]
+    },
+    "variables-and-types": {
+      "title": "Integer and Decimal Division",
+      "description": "Write a Java program that prints 7 / 2 and then (double) a / b with 7 and 2, each on its own line.",
+      "functionName": null,
+      "starterCode": "public class Main {\n    public static void main(String[] args) {\n        int a = 7;\n        int b = 2;\n        // Print both results\n    }\n}",
+      "xpReward": 40,
+      "cases": [
+        { "args": [], "expected": "3\n3.5", "hidden": false },
+        { "args": [], "expected": "3\n3.5", "hidden": true }
+      ]
+    },
+    "conditionals-and-loops": {
+      "title": "Odd or Even Loop",
+      "description": "Write a Java program that prints '1 is odd', '2 is even', '3 is odd' using a loop from 1 to 3.",
+      "functionName": null,
+      "starterCode": "public class Main {\n    public static void main(String[] args) {\n        // Loop from 1 to 3 and print odd or even\n    }\n}",
+      "xpReward": 45,
+      "cases": [
+        { "args": [], "expected": "1 is odd\n2 is even\n3 is odd", "hidden": false },
+        { "args": [], "expected": "1 is odd\n2 is even\n3 is odd", "hidden": true }
+      ]
+    },
+    "methods-and-arrays": {
+      "title": "Array Length and Sum",
+      "description": "Create int[] numbers = {4, 8, 15}; print its length, then print the sum of its elements.",
+      "functionName": null,
+      "starterCode": "public class Main {\n    public static void main(String[] args) {\n        int[] numbers = {4, 8, 15};\n        // Print length then sum\n    }\n}",
+      "xpReward": 50,
+      "cases": [
+        { "args": [], "expected": "3\n27", "hidden": false },
+        { "args": [], "expected": "3\n27", "hidden": true }
+      ]
+    }
+  },
+  "sql": {
+    "introduction": {
+      "title": "List Student Names",
+      "description": "Write a SELECT query that returns the name column of all students, sorted alphabetically by name.",
+      "functionName": null,
+      "starterCode": "SELECT ...\nFROM students\nORDER BY ...;",
+      "xpReward": 40,
+      "cases": [
+        {
+          "args": [["CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, age INTEGER, score INTEGER)", "INSERT INTO students (name, age, score) VALUES ('Ada', 20, 88), ('Sara', 25, 95), ('John', 19, 70)"]],
+          "expected": [["Ada"], ["John"], ["Sara"]],
+          "hidden": false
+        },
+        {
+          "args": [["CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, age INTEGER, score INTEGER)", "INSERT INTO students (name, age, score) VALUES ('Mina', 22, 80), ('Ali', 21, 75)"]],
+          "expected": [["Ali"], ["Mina"]],
+          "hidden": true
+        }
+      ]
+    },
+    "filtering-and-sorting": {
+      "title": "High Scorers",
+      "description": "Return the name and score of students with score at least 80, highest score first.",
+      "functionName": null,
+      "starterCode": "SELECT name, score\nFROM students\nWHERE ...\nORDER BY ...;",
+      "xpReward": 45,
+      "cases": [
+        {
+          "args": [["CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, age INTEGER, score INTEGER)", "INSERT INTO students (name, age, score) VALUES ('Ada', 20, 88), ('Sara', 25, 95), ('John', 19, 70), ('Mina', 22, 80)"]],
+          "expected": [["Sara", 95], ["Ada", 88], ["Mina", 80]],
+          "hidden": false
+        },
+        {
+          "args": [["CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, age INTEGER, score INTEGER)", "INSERT INTO students (name, age, score) VALUES ('Ali', 21, 60), ('Reza', 23, 90)"]],
+          "expected": [["Reza", 90]],
+          "hidden": true
+        }
+      ]
+    },
+    "aggregation-and-grouping": {
+      "title": "Count Enrollments",
+      "description": "Return course_id and the number of enrollments for each course, sorted by course_id.",
+      "functionName": null,
+      "starterCode": "SELECT course_id, COUNT(*)\nFROM enrollments\nGROUP BY ...\nORDER BY ...;",
+      "xpReward": 45,
+      "cases": [
+        {
+          "args": [["CREATE TABLE enrollments (student_id INTEGER, course_id TEXT)", "INSERT INTO enrollments VALUES (1, 'sql'), (2, 'python'), (3, 'python'), (4, 'python')"]],
+          "expected": [["python", 3], ["sql", 1]],
+          "hidden": false
+        },
+        {
+          "args": [["CREATE TABLE enrollments (student_id INTEGER, course_id TEXT)", "INSERT INTO enrollments VALUES (1, 'java'), (2, 'java')"]],
+          "expected": [["java", 2]],
+          "hidden": true
+        }
+      ]
+    },
+    "joins-and-integrity": {
+      "title": "Student Courses",
+      "description": "Return student name and course title for every enrollment, sorted by student name.",
+      "functionName": null,
+      "starterCode": "SELECT s.name, c.title\nFROM students s\nJOIN enrollments e ON ...\nJOIN courses c ON ...\nORDER BY ...;",
+      "xpReward": 50,
+      "cases": [
+        {
+          "args": [["CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT)", "CREATE TABLE courses (id INTEGER PRIMARY KEY, title TEXT)", "CREATE TABLE enrollments (student_id INTEGER, course_id INTEGER)", "INSERT INTO students VALUES (1, 'Ada'), (2, 'Sara')", "INSERT INTO courses VALUES (1, 'Python Fundamentals'), (2, 'SQL Fundamentals')", "INSERT INTO enrollments VALUES (1, 1), (2, 2)"]],
+          "expected": [["Ada", "Python Fundamentals"], ["Sara", "SQL Fundamentals"]],
+          "hidden": false
+        },
+        {
+          "args": [["CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT)", "CREATE TABLE courses (id INTEGER PRIMARY KEY, title TEXT)", "CREATE TABLE enrollments (student_id INTEGER, course_id INTEGER)", "INSERT INTO students VALUES (1, 'Ali')", "INSERT INTO courses VALUES (1, 'Java Fundamentals')", "INSERT INTO enrollments VALUES (1, 1)"]],
+          "expected": [["Ali", "Java Fundamentals"]],
+          "hidden": true
+        }
+      ]
+    }
+  }
+}

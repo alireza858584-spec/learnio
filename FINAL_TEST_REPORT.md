@@ -1,5 +1,12 @@
 # Learnio — Final Test Report
 
+## Feature-pass update (2026-12-18, later)
+- `npm test`: **30/30 pass** (0 fail). New checks cover Persian lesson/course translations, JavaScript code grading, SQL SELECT grading, SQL read-only rejection, JavaScript runtime error and timeout, Java endpoint result (pass or 503), rewards redeem/equip rules and migration 6.
+- Real server against `data/learnio.db` after backing it up to `backups/before-persian-rewards-*.db`: `/api/health` = `{"status":"ok","database":"connected"}`; migrations 1–6; existing 10 users and 25 submissions preserved; 23 Persian lessons; 24 code exercises; `integrity_check` = `ok`.
+- Java execution was **not** verified: no JDK is installed on this machine, so the endpoint returns HTTP 503.
+- Browser visual, animation and mobile checks were **not** performed. The level map, language toggle, rewards page, themes and animations are unverified visually.
+- Docker daemon was still down, so Python Docker runner tests were not re-run.
+
 Date: 2026-12-18
 Environment: Windows, Git Bash, Node.js v22.23.3, npm 10.9.9, Ollama 0.40.23 (`qwen2.5-coder:3b`), Docker CLI 29.9.2 (daemon not running).
 

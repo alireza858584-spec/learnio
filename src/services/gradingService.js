@@ -1,7 +1,7 @@
 const { isDeepStrictEqual } = require('node:util');
 
 const db = require('../database');
-const { runPythonBatch } = require('./pythonRunner');
+const { runCodeBatch, SUPPORTED } = require('./codeRunner');
 
 async function gradeSubmission(exercise, sourceCode, { publicOnly = false } = {}) {
     if (['choice','output'].includes(exercise.activity_type)) {
@@ -30,7 +30,13 @@ async function gradeSubmission(exercise, sourceCode, { publicOnly = false } = {}
         position: Number(testCase.position)
     }));
 
-    const batch = await runPythonBatch({
+    const language = String(exercise.language || 'python').toLowerCase();
+    if (!SUPPORTED.includes(language)) {
+        throw Object.assign(new Error('This exercise language is not supported yet.'), { status: 400 });
+    }
+
+    const batch = await runCodeBatch({
+        language,
         code: sourceCode,
         functionName: exercise.function_name,
         testCases: normalizedCases.map(testCase => ({
@@ -63,7 +69,7 @@ async function gradeSubmission(exercise, sourceCode, { publicOnly = false } = {}
             };
         }
 
-        throw Object.assign(new Error('Python sandbox execution is unavailable.'), { status: 503 });
+        throw Object.assign(new Error(`${language} execution is unavailable.`), { status: 503 });
     }
 
     let passed = 0;

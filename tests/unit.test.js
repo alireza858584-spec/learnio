@@ -92,6 +92,29 @@ test('rejects invalid result types and absent candidates',()=>{assert.throws(()=
 test('rejects oversized JSON arguments',async()=>assert.rejects(runPythonBatch({...validBase,testCases:[{args:['x'.repeat(17000)]}]}),/valid JSON/));
 
 
+test('JavaScript and SQL runners grade answers and stop unsafe queries', async () => {
+    const { runJavaScriptBatch, runSqlBatch } = require('../src/services/codeRunner');
+    const js = await runJavaScriptBatch({
+        code: 'function typeName(value) { return typeof value; }',
+        functionName: 'typeName',
+        testCases: [{ args: [5] }, { args: ['x'] }, { args: [true] }],
+        timeLimitMs: 2000
+    });
+    assert.deepEqual(js.results.map(item => item.result), ['number', 'string', 'boolean']);
+    const jsWrong = await runJavaScriptBatch({ code: 'function f() { return 1; }', functionName: 'f', testCases: [{ args: [] }], timeLimitMs: 2000 });
+    assert.equal(jsWrong.results[0].success, true);assert.equal(jsWrong.results[0].result, 1);
+    const jsError = await runJavaScriptBatch({ code: 'function f() { throw new Error("boom"); }', functionName: 'f', testCases: [{ args: [] }], timeLimitMs: 2000 });
+    assert.equal(jsError.results[0].success, false);assert.match(jsError.results[0].stderr, /boom/);
+    const jsTimeout = await runJavaScriptBatch({ code: 'function f() { while (true) {} }', functionName: 'f', testCases: [{ args: [] }], timeLimitMs: 200 });
+    assert.equal(jsTimeout.results[0].timedOut, true);
+    const setup = [['CREATE TABLE students (name TEXT, score INTEGER)', "INSERT INTO students VALUES ('Ada', 88), ('Sara', 95)"]];
+    const sql = await runSqlBatch({ code: 'SELECT name, score FROM students WHERE score >= 80 ORDER BY score DESC;', testCases: [{ args: setup }], timeLimitMs: 2000 });
+    assert.deepEqual(sql.results[0].result, [['Sara', 95], ['Ada', 88]]);
+    await assert.rejects(runSqlBatch({ code: 'DELETE FROM students;', testCases: [{ args: setup }], timeLimitMs: 2000 }), /read-only SELECT/);
+    const sqlWrong = await runSqlBatch({ code: 'SELECT name FROM students;', testCases: [{ args: setup }], timeLimitMs: 2000 });
+    assert.deepEqual(sqlWrong.results[0].result.length, 2);
+});
+
 test('AI errors are classified without exposing provider messages',()=>{
     const {classifyProviderError}=require('../src/services/aiProvider');
     const cases=[[401,503,'AI_ACCESS_DENIED'],[403,503,'AI_ACCESS_DENIED'],[404,503,'AI_MODEL_UNAVAILABLE'],[400,502,'AI_REQUEST_REJECTED'],[429,429,'AI_PROVIDER_LIMIT'],[500,502,'AI_PROVIDER_FAILURE']];

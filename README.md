@@ -9,6 +9,10 @@ Learnio is a web-based programming learning platform. This repository contains t
 - Five seeded courses: Python Fundamentals, Python Next Steps, JavaScript Fundamentals, Java Fundamentals and SQL Fundamentals
 - Student dashboard with persisted course and exercise progress
 - Python function exercises with saved drafts and automated grading
+- JavaScript, SQL and Java code exercises with saved drafts and automated grading (JavaScript and SQL run in short-lived child processes; Java needs a local JDK)
+- Persian translations for all built-in lessons and courses, with an English/فارسی toggle and RTL lesson view
+- XP rewards shop: spend XP on profile titles and site themes
+- Game-style level map for course lessons
 - Docker-based Python execution with network isolation and resource limits
 - Per-test-case container/workspace isolation so a submission cannot read the inputs for the other test cases in the same exercise
 - Local Ollama-powered AI Tutor with verified course, lesson, and exercise context

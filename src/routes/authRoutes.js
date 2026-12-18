@@ -46,7 +46,9 @@ function publicUser(user) {
         email: user.email,
         role: user.role,
         xp: user.xp,
-        level: user.level
+        level: user.level,
+        active_theme: user.active_theme || '',
+        active_title: user.active_title || ''
     };
 }
 
@@ -86,7 +88,7 @@ router.post('/register', async (req, res, next) => {
         `).run(id, name, normalizedEmail, passwordHash);
 
         const user = db.prepare(`
-            SELECT id, name, email, role, xp, level
+            SELECT id, name, email, role, xp, level, active_theme, active_title
             FROM users WHERE id = ?
         `).get(id);
 
@@ -119,7 +121,7 @@ router.post('/login', async (req, res, next) => {
         const email = parsed.data.email.toLowerCase();
 
         const user = db.prepare(`
-            SELECT id, name, email, password_hash, role, xp, level, account_status
+            SELECT id, name, email, password_hash, role, xp, level, account_status, active_theme, active_title
             FROM users WHERE email = ?
         `).get(email);
 

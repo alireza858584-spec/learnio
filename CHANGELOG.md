@@ -1,5 +1,14 @@
 # Changelog
 
+## Persian lessons, multi-language code runners, XP rewards and game-style UI (2026-12-18)
+- Migration 6: adds `lessons.title_fa`, `lessons.content_fa`, `courses.title_fa`, `courses.description_fa`, `users.active_theme`, `users.active_title` and the `user_rewards` table. Existing learner data is untouched.
+- Persian translations for all 23 built-in lessons and all 5 courses (`src/database/translationsFa.js`), seeded idempotently. Lesson reader has an English/فارسی toggle with RTL typography; course map also uses Persian titles when selected.
+- Code execution for more courses: JavaScript (Node `vm` in a short-lived child process with timeout), SQL (read-only SELECT against a fresh in-memory SQLite database per test case in a child process) and Java (local `javac`/`java` when a JDK is installed). 12 new code exercises (4 each for JavaScript, Java, SQL) were added to the web curriculum.
+- XP rewards shop: 8 rewards (4 profile titles, 4 site themes). Redeeming debits XP through `xp_ledger` (`reward:<id>`), prevents duplicate purchases, and lets learners equip or unequip owned themes/titles. API: `GET /api/platform/rewards`, `POST /api/platform/rewards/:id/redeem`, `POST /api/platform/rewards/:id/equip`.
+- UI polish: page, card and level-node entrance animations, toast pop animation, theme color variables, pulsing current-level node and reduced-motion support.
+- Lessons in the course view are shown as a game-style level map: completed levels show stars, the current level pulses, and later levels stay locked until the previous level is completed (for enrolled students). Lessons with two exercises show exercise tabs.
+- `npm test`: 30/30 pass. Java execution requires a local JDK; it was not installed on the verification machine, so the Java endpoint returns HTTP 503 there. Browser visual verification was not performed.
+
 ## Integrated development candidate (based on 0856119)
 - Preserved latest runner and AI context changes; hardened response framing, input size and batch concurrency.
 - Added transactional migrations, revocable sessions, profile/password actions and optional account email adapter.

@@ -19,8 +19,10 @@ function getCourses(req, res, next) {
             SELECT
                 c.id,
                 c.title,
+                c.title_fa,
                 c.slug,
                 c.description,
+                c.description_fa,
                 c.language,
                 c.difficulty,
 
@@ -83,8 +85,10 @@ function getCourse(req, res, next) {
             SELECT
                 id,
                 title,
+                title_fa,
                 slug,
                 description,
+                description_fa,
                 language,
                 difficulty
             FROM courses
@@ -109,7 +113,9 @@ function getCourse(req, res, next) {
             SELECT
                 l.id,
                 l.title,
+                l.title_fa,
                 l.content,
+                l.content_fa,
                 l.position,
 
                 CASE

@@ -269,6 +269,7 @@ body.session-checking::before {
 <button data-page="projects">Projects</button>
 <button data-page="ai">AI Tutor</button>
 <button data-page="achievements">Achievements</button>
+<button data-page="rewards">Rewards</button>
 <button id="instructorNav" data-page="instructor" hidden>Instructor panel</button>
 <button id="assignmentsNav" data-page="assignments" hidden>Assignments</button>
 <button id="adminNav" data-page="admin" hidden>Admin panel</button>
@@ -277,7 +278,7 @@ body.session-checking::before {
 </nav>
 </aside>
 <main class="main">
-<header class="topbar"><span class="muted small">Workspace / <span id="crumb">Dashboard</span></span><div class="row"><span class="small muted">Role: <b id="role">Student</b></span><button class="btn secondary" type="button" data-learnio-action="logout">Sign out</button><div id="avatar" aria-label="Account avatar" style="background:linear-gradient(135deg,#9b7bff,#4ccbc9);padding:11px;border-radius:50%;font-weight:bold">L</div></div></header>
+<header class="topbar"><span class="muted small">Workspace / <span id="crumb">Dashboard</span></span><div class="row"><span id="activeTitle" class="title-badge" hidden></span><span class="small muted">Role: <b id="role">Student</b></span><button class="btn secondary" type="button" data-learnio-action="logout">Sign out</button><div id="avatar" aria-label="Account avatar" style="background:linear-gradient(135deg,#9b7bff,#4ccbc9);padding:11px;border-radius:50%;font-weight:bold">L</div></div></header>
 
 <section class="page active" id="dashboard">
     <div class="hero">
@@ -382,7 +383,13 @@ body.session-checking::before {
             <button class="btn secondary" data-learnio-action="back-to-course">
                 &larr; Back to course
             </button>
-            <span class="lesson-reader-progress" id="lessonReaderProgress"></span>
+            <div class="row">
+                <span class="lesson-reader-progress" id="lessonReaderProgress"></span>
+                <div class="lang-toggle" role="group" aria-label="Lesson language">
+                    <button type="button" id="lessonLangEn" class="active">English</button>
+                    <button type="button" id="lessonLangFa">فارسی</button>
+                </div>
+            </div>
         </div>
 
         <div class="lesson-reader-card">
@@ -454,6 +461,8 @@ body.session-checking::before {
 
 <section class="page" id="achievements"><h1>Achievements</h1><div id="achievementsContent"></div></section>
 
+<section class="page" id="rewards"><h1>Rewards shop</h1><p class="sub">Spend your XP on themes and titles for your profile.</p><div id="rewardsContent"></div></section>
+
 <section class="page" id="assignments"><h1>Assignments</h1><div id="assignmentsContent"></div></section><section class="page" id="admin"><h1>Administration</h1><div id="adminContent"></div></section><section class="page" id="notifications"><h1>Notifications</h1><div id="notificationsContent"></div></section><section class="page" id="settings"><h1>Profile and settings</h1><div id="settingsContent"></div></section><section class="page" id="instructor"><h1>Instructor dashboard</h1><div id="instructorContent"></div></section>
 </main></div>
 <div class="toast" id="toast"></div>
@@ -465,6 +474,38 @@ let currentUser = null;
 let aiHistoryLoadedFor = null;
 let aiHistoryPromise = null;
 let authMode = 'login';
+let lessonLanguage = 'en';
+try { lessonLanguage = localStorage.getItem('learnio-lesson-lang') === 'fa' ? 'fa' : 'en'; } catch (_) { lessonLanguage = 'en'; }
+
+function applyTheme(theme, title) {
+    if (theme) document.body.dataset.theme = theme;
+    else delete document.body.dataset.theme;
+    const badge = document.getElementById('activeTitle');
+    if (badge) {
+        badge.hidden = !title;
+        badge.textContent = title || '';
+    }
+}
+
+function setLessonLangUi() {
+    const en = document.getElementById('lessonLangEn');
+    const fa = document.getElementById('lessonLangFa');
+    if (en) en.classList.toggle('active', lessonLanguage === 'en');
+    if (fa) fa.classList.toggle('active', lessonLanguage === 'fa');
+}
+
+function applyRewardState(state) {
+    if (!state || !currentUser) return;
+    currentUser.xp = Number(state.xp) || 0;
+    currentUser.level = Number(state.level) || 1;
+    currentUser.active_theme = state.activeTheme || '';
+    currentUser.active_title = state.activeTitle || '';
+    const xpElement = document.getElementById('xp');
+    const levelElement = document.getElementById('level');
+    if (xpElement) xpElement.textContent = Number(state.xp || 0).toLocaleString() + ' XP';
+    if (levelElement) levelElement.textContent = 'Level ' + Number(state.level || 1);
+    applyTheme(state.activeTheme, state.activeTitle);
+}
 
 async function apiRequest(path, options = {}) {
     const response = await fetch(path, {
@@ -606,7 +647,8 @@ function renderAuthenticatedApp(user) {
     document.getElementById('instructorNav').hidden = !canTeach;
     document.getElementById('adminNav').hidden = user.role !== 'admin';
     document.getElementById('assignmentsNav').hidden = user.role !== 'student';
-    for(const page of ['projects','achievements','exercise']) document.querySelector(`[data-page="${page}"]`).hidden=user.role!=='student';
+    for(const page of ['projects','achievements','exercise','rewards']) document.querySelector(`[data-page="${page}"]`).hidden=user.role!=='student';
+    applyTheme(user.active_theme, user.active_title);
 
     const requestedPage = window.location.hash.slice(1);
 
@@ -940,7 +982,7 @@ async function loadDashboard() {
 
 function go(id, options = {}) {
     if (submissionInProgress) {notify('Wait for the current code execution to finish.');return;}
-    if ((id==='admin' && currentUser?.role!=='admin') || (['assignments','projects','achievements','exercise'].includes(id) && currentUser?.role!=='student')) {notify('Permission denied.');return;}
+    if ((id==='admin' && currentUser?.role!=='admin') || (['assignments','projects','achievements','exercise','rewards'].includes(id) && currentUser?.role!=='student')) {notify('Permission denied.');return;}
     if (
         id === 'instructor' &&
         (
@@ -978,7 +1020,7 @@ function go(id, options = {}) {
     if (id === 'ai') void refreshAiMembership();
     if (id === 'courses') loadCourses();
     if (id === 'exercise') loadExercise(options.exerciseId || 'exercise-add-numbers');
-    if (['projects','achievements','instructor','admin','assignments','notifications','settings'].includes(id)) platform.view(id);
+    if (['projects','achievements','instructor','admin','assignments','notifications','settings','rewards'].includes(id)) platform.view(id);
 
     document.querySelectorAll('.nav button').forEach(button => {
         const active=button.dataset.page===id;
@@ -1177,8 +1219,9 @@ async function openCourse(courseId) {
 
         activeCourse = course;
 
-        title.textContent = course.title || 'Untitled course';
-        description.textContent = course.description || '';
+        const useFa = lessonLanguage === 'fa' && course.title_fa;
+        title.textContent = useFa ? course.title_fa : (course.title || 'Untitled course');
+        description.textContent = useFa && course.description_fa ? course.description_fa : (course.description || '');
         emoji.textContent = getCourseIcon(course.language);
 
         meta.textContent =
@@ -1217,42 +1260,62 @@ async function openCourse(courseId) {
             return;
         }
 
+        const map = document.createElement('div');
+        map.className = 'level-map';
+        let firstIncomplete = course.lessons.findIndex(item => !item.isCompleted);
+        if (firstIncomplete < 0) firstIncomplete = course.lessons.length;
+
         course.lessons.forEach((lesson, index) => {
-            const item = document.createElement('div');
-            item.className = 'lesson';
+            const locked = enrolled && isStudent && index > firstIncomplete;
+            const state = lesson.isCompleted
+                ? 'completed'
+                : locked
+                    ? 'locked'
+                    : index === firstIncomplete
+                        ? 'current'
+                        : 'open';
 
-            const headingButton = document.createElement('button');
-            headingButton.type = 'button';
-            headingButton.className = 'lesson-open';
-            headingButton.dataset.learnioAction = 'open-lesson';
-            headingButton.dataset.lessonId = lesson.id;
+            const node = document.createElement('div');
+            node.className = 'level-node ' + state;
 
-            const heading = document.createElement('h3');
-            heading.textContent =
-                `${index + 1}. ${lesson.title || 'Untitled lesson'}`;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'level-btn';
+            button.dataset.learnioAction = 'open-lesson';
+            button.dataset.lessonId = lesson.id;
+            button.disabled = locked;
+            if (locked) button.setAttribute('aria-label', `Level ${index + 1} locked`);
 
-            headingButton.appendChild(heading);
+            const badge = document.createElement('span');
+            badge.className = 'level-badge';
+            badge.textContent = lesson.isCompleted ? '✓' : locked ? '🔒' : String(index + 1);
 
-            const status = document.createElement('p');
-            status.className = 'lesson-status';
-            status.textContent = lesson.isCompleted
-                ? '✓ Completed'
-                : 'Not completed';
+            const info = document.createElement('span');
+            info.className = 'level-info';
 
-            item.append(headingButton, status);
+            const name = document.createElement('b');
+            const useFa = lessonLanguage === 'fa' && lesson.title_fa;
+            name.textContent = useFa ? lesson.title_fa : (lesson.title || 'Untitled lesson');
 
-            if (enrolled && isStudent && !lesson.isCompleted) {
-                const button = document.createElement('button');
-                button.className = 'btn secondary';
-                button.dataset.learnioAction = 'complete-lesson';
-                button.dataset.lessonId = lesson.id;
-                button.textContent = 'Mark as completed';
+            const meta = document.createElement('span');
+            meta.className = 'level-meta';
+            const stars = lesson.isCompleted ? '★★★' : '☆☆☆';
+            const count = Number(lesson.exerciseCount) || 0;
+            meta.textContent = `Level ${index + 1} · ${stars} · ${count} ${count === 1 ? 'challenge' : 'challenges'}`;
 
-                item.appendChild(button);
-            }
-
-            lessons.appendChild(item);
+            info.append(name, meta);
+            button.append(badge, info);
+            node.append(button);
+            map.appendChild(node);
         });
+
+        lessons.replaceChildren(map);
+        if (enrolled && isStudent && firstIncomplete < course.lessons.length) {
+            const hint = document.createElement('p');
+            hint.className = 'small muted level-hint';
+            hint.textContent = 'Complete each level to unlock the next one.';
+            lessons.appendChild(hint);
+        }
 
     } catch (error) {
         activeCourse = null;
@@ -1375,9 +1438,11 @@ function renderLessonContent(content, container) {
             return;
         }
 
+        const persianHeadings = ['راهنمای مطالعه', 'اهداف یادگیری', 'مفاهیم اصلی', 'مثال حل‌شده', 'خروجی مورد انتظار', 'اشتباهات رایج', 'بررسی سریع', 'تمرین'];
         const isHeading =
-            /^[A-Z][A-Z0-9 ,&'()\-:!?]{2,}$/.test(line) &&
-            line.length <= 65;
+            persianHeadings.includes(line) ||
+            (/^[A-Z][A-Z0-9 ,&'()\-:!?]{2,}$/.test(line) &&
+            line.length <= 65);
 
         if (isHeading) {
             flushCode();
@@ -1387,7 +1452,7 @@ function renderLessonContent(content, container) {
             const heading = document.createElement('h2');
             heading.textContent = line;
 
-            if (line === 'PRACTICE') {
+            if (line === 'PRACTICE' || line === 'تمرین') {
                 practiceSection = document.createElement('div');
                 practiceSection.className = 'lesson-practice';
                 practiceSection.appendChild(heading);
@@ -1424,6 +1489,26 @@ function movePracticeLab(targetId) {
     if (!target || !header || !workspace) return false;
 
     target.replaceChildren();
+
+    if (targetId === 'lessonPracticeLab' && activeCourse && activeLessonIndex >= 0) {
+        const lesson = activeCourse.lessons[activeLessonIndex];
+        const list = Array.isArray(lesson && lesson.exercises) ? lesson.exercises : [];
+        if (list.length > 1) {
+            const tabs = document.createElement('div');
+            tabs.className = 'exercise-tabs';
+            list.forEach(exercise => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn secondary' + (String(exercise.id) === String(activeExerciseId) ? ' active' : '');
+                button.textContent = exercise.title;
+                button.dataset.learnioAction = 'select-lesson-exercise';
+                button.dataset.exerciseId = exercise.id;
+                tabs.appendChild(button);
+            });
+            target.appendChild(tabs);
+        }
+    }
+
     target.appendChild(header);
     target.appendChild(workspace);
 
@@ -1461,12 +1546,18 @@ async function openLesson(lessonId) {
     const completeButton = document.getElementById('completeReaderLessonButton');
     const practiceMount = document.getElementById('lessonPracticeLab');
 
-    title.textContent = lesson.title || 'Untitled lesson';
-    courseLabel.textContent = activeCourse.title || 'Course';
+    const useFa = lessonLanguage === 'fa' && lesson.content_fa;
+    title.textContent = useFa && lesson.title_fa ? lesson.title_fa : (lesson.title || 'Untitled lesson');
+    courseLabel.textContent = lessonLanguage === 'fa' && activeCourse.title_fa ? activeCourse.title_fa : (activeCourse.title || 'Course');
     progress.textContent =
         `Lesson ${index + 1} of ${activeCourse.lessons.length}`;
+    content.dir = useFa ? 'rtl' : 'ltr';
+    content.classList.toggle('lesson-fa', Boolean(useFa));
+    if (lessonLanguage === 'fa' && !lesson.content_fa) {
+        notify('Persian translation is not available for this lesson yet. Showing English.');
+    }
 
-    renderLessonContent(lesson.content, content);
+    renderLessonContent(useFa ? lesson.content_fa : lesson.content, content);
     if(content.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         content.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
     }
@@ -1484,9 +1575,12 @@ async function openLesson(lessonId) {
             ? lesson.exercises[0]
             : null;
 
-    if (activeCourse.isEnrolled && lessonExercise && lessonExercise.id) {
+    const lessonExercises = Array.isArray(lesson.exercises) ? lesson.exercises : [];
+    const firstExercise = lessonExercises.find(exercise => exercise.activity_type === 'code') || lessonExercises[0] || null;
+
+    if (activeCourse.isEnrolled && (firstExercise || lessonExercise) && (firstExercise || lessonExercise).id) {
+        activeExerciseId = String((firstExercise || lessonExercise).id);
         movePracticeLab('lessonPracticeLab');
-        activeExerciseId = String(lessonExercise.id);
         go('lessonReader');
 
         await loadExercise(activeExerciseId);
@@ -2003,7 +2097,7 @@ async function runCode() {
     output.textContent =
         ['choice','output'].includes(exerciseDetails.activity_type)
             ? 'Submitting your answer for grading...'
-            : 'Submitting your solution to the secure Python sandbox...\nPlease wait while all test cases are executed.';
+            : 'Submitting your solution to the ' + String(exerciseDetails.language || 'python').toUpperCase() + ' runner...\nPlease wait while all test cases are executed.';
 
     results.textContent = 'Running test cases...';
 
@@ -2606,6 +2700,12 @@ document.addEventListener('click', function (event) {
             openLesson(element.dataset.lessonId);
             break;
 
+        case 'select-lesson-exercise':
+            activeExerciseId = element.dataset.exerciseId;
+            movePracticeLab('lessonPracticeLab');
+            loadExercise(activeExerciseId);
+            break;
+
         case 'previous-lesson':
             navigateLesson(-1);
             break;
@@ -2661,6 +2761,9 @@ if (learnioQuestion) {
     });
 }
 document.getElementById('courseSearch').addEventListener('submit',e=>{e.preventDefault();loadCourses();});
+document.getElementById('lessonLangEn').addEventListener('click',()=>{lessonLanguage='en';try{localStorage.setItem('learnio-lesson-lang','en')}catch(_){}setLessonLangUi();if(activeCourse&&document.getElementById('lessonReader').classList.contains('active')&&activeLessonIndex>=0)openLesson(activeCourse.lessons[activeLessonIndex].id);else if(activeCourse)openCourse(activeCourse.id);});
+document.getElementById('lessonLangFa').addEventListener('click',()=>{lessonLanguage='fa';try{localStorage.setItem('learnio-lesson-lang','fa')}catch(_){}setLessonLangUi();if(activeCourse&&document.getElementById('lessonReader').classList.contains('active')&&activeLessonIndex>=0)openLesson(activeCourse.lessons[activeLessonIndex].id);else if(activeCourse)openCourse(activeCourse.id);});
+setLessonLangUi();
 document.getElementById('forgotPassword').addEventListener('click',async()=>{const email=document.getElementById('authEmail').value;try{const r=await apiRequest('/api/auth/password/reset/request',{method:'POST',body:JSON.stringify({email})});document.getElementById('authError').textContent=r.message;}catch(e){document.getElementById('authError').textContent=e.message;}});
 </script>
 

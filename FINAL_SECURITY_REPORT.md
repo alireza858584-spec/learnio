@@ -1,5 +1,12 @@
 # Learnio — Final Security Report
 
+## Feature-pass update (2026-12-18, later)
+- JavaScript exercises run in a fresh Node `vm` context inside a child process with a hard timeout and disabled string code generation; the context has no `require`, `process` or filesystem access. This is process-level isolation, weaker than the Python Docker sandbox.
+- SQL exercises run in a child process against a fresh in-memory SQLite database; only read-only statements (`statement.reader === true`) are accepted, so DELETE/UPDATE/DDL/DROP are rejected with HTTP 400. Results are limited to 1,000 rows.
+- Java exercises compile and run in a temporary directory with `javac`/`java` only when a JDK is installed. No JDK was present here, so the endpoint returns 503. Java code is not container-isolated; do not enable it in production without container isolation.
+- Rewards redeem is transactional, uses `xp_ledger` with a unique `reward:<id>` source key to prevent double charging, rejects insufficient XP and duplicate purchases (409), and requires the student role.
+- New reward routes require authentication and enforce the student role. No secrets or personal data were added.
+
 Date: 2026-12-18
 Scope: Source review and automated checks on `C:\Users\BANI\Desktop\learnio-demo`.
 

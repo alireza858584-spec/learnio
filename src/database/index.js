@@ -328,5 +328,6 @@ seed();
 require('./seedCourseExercises').seedCourseExercises(db);
 require('./seedCurriculum').seedCurriculum(db);
 require('./seedWebCurriculum').seedWebCurriculum(db);
+require('./translationsFa').seedTranslations(db);
 
 module.exports = db;

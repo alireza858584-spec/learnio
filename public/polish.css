@@ -1,21 +1,77 @@
-/* Lightweight CSS transitions; no external animation runtime. */
-:root { --motion-fast:160ms; --motion-page:260ms; --motion-ease:cubic-bezier(.2,.7,.25,1); }
-@keyframes learnio-enter { from {opacity:0;transform:translateY(7px)} to {opacity:1;transform:translateY(0)} }
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap');
+/* Lightweight CSS transitions and page animations; no external animation runtime. */
+:root { --motion-fast:160ms; --motion-page:320ms; --motion-ease:cubic-bezier(.2,.7,.25,1); }
+@keyframes learnio-enter { from {opacity:0;transform:translateY(10px)} to {opacity:1;transform:translateY(0)} }
 @keyframes learnio-progress { from {transform:scaleX(0)} to {transform:scaleX(1)} }
+@keyframes learnio-card { from {opacity:0;transform:translateY(14px) scale(.985)} to {opacity:1;transform:translateY(0) scale(1)} }
+@keyframes learnio-pulse { 0%,100% {box-shadow:0 0 0 4px #0b1020,0 0 0 0 #8b72ff66} 50% {box-shadow:0 0 0 4px #0b1020,0 0 0 10px #8b72ff00} }
+@keyframes learnio-pop { 0% {transform:scale(.6);opacity:0} 70% {transform:scale(1.08)} 100% {transform:scale(1);opacity:1} }
 .page.active,.auth-card,.toast:not([hidden]) { animation:learnio-enter var(--motion-page) var(--motion-ease) both; }
+.page.active .card { animation:learnio-card .42s var(--motion-ease) both; }
+.page.active .card:nth-child(1) { animation-delay:.02s; }
+.page.active .card:nth-child(2) { animation-delay:.06s; }
+.page.active .card:nth-child(3) { animation-delay:.1s; }
+.page.active .card:nth-child(4) { animation-delay:.14s; }
+.page.active .card:nth-child(5) { animation-delay:.18s; }
+.page.active .card:nth-child(6) { animation-delay:.22s; }
+.page.active .level-node { animation:learnio-pop .38s var(--motion-ease) both; }
+.page.active .level-node:nth-child(2) { animation-delay:.05s; }
+.page.active .level-node:nth-child(3) { animation-delay:.1s; }
+.page.active .level-node:nth-child(4) { animation-delay:.15s; }
+.page.active .level-node:nth-child(5) { animation-delay:.2s; }
+.page.active .level-node:nth-child(6) { animation-delay:.25s; }
 .progress span { transform-origin:left; animation:learnio-progress 420ms var(--motion-ease) both; transition:width 320ms var(--motion-ease); }
-.btn,.nav button,.course,.lesson-open,.auth-tab { transition:background-color var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast),box-shadow var(--motion-fast),transform var(--motion-fast); }
+.btn,.nav button,.course,.lesson-open,.auth-tab,.level-btn { transition:background-color var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast),box-shadow var(--motion-fast),transform var(--motion-fast); }
 .btn { min-height:40px; }
 .btn:not(:disabled):active { transform:translateY(1px); }
 button:disabled { opacity:.58;cursor:not-allowed; }
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible { outline:2px solid var(--cyan);outline-offset:3px; }
-@media (hover:hover) { .course:hover {transform:translateY(-3px);border-color:#7369c1;box-shadow:0 12px 30px #0003} .btn:not(:disabled):hover { filter:brightness(1.13) } }
+@media (hover:hover) { .course:hover {transform:translateY(-3px);border-color:#7369c1;box-shadow:0 12px 30px #0003} .btn:not(:disabled):hover { filter:brightness(1.13) } .card:hover { border-color:#33456b; } }
 .lesson-reader-card { background:var(--panel); }
 .lesson-reader-content h2 { color:#b9b0ff;letter-spacing:.025em; }
 .lesson-reader-content pre { border:1px solid var(--line);tab-size:4; }
 .lesson-reader-content .lesson-practice { border-color:var(--purple); }
+.lesson-fa { font-family:'Vazirmatn','DM Sans',sans-serif; line-height:2; }
+.lesson-fa h2 { letter-spacing:0; }
+.lesson-fa ul { padding-left:0;padding-right:24px; }
+.lesson-fa .lesson-practice { border-left:0;border-right:4px solid var(--purple); }
+.lesson-fa pre { direction:ltr;text-align:left; }
+.lang-toggle { display:inline-flex;gap:4px;padding:4px;background:#0b1222;border:1px solid var(--line);border-radius:10px; }
+.lang-toggle button { background:transparent;color:var(--muted);padding:6px 12px;border-radius:7px;font-weight:700;font-size:12px; }
+.lang-toggle button.active { background:#293653;color:#fff; }
+.title-badge { background:linear-gradient(135deg,var(--purple),var(--cyan));color:#fff;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.3px; }
+.exercise-tabs { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px; }
+.exercise-tabs .btn.active { background:linear-gradient(135deg,var(--purple),var(--cyan));color:#fff; }
+.level-map { display:flex;flex-direction:column;position:relative;padding:4px 0; }
+.level-node { position:relative;padding-bottom:14px; }
+.level-node::before { content:'';position:absolute;left:22px;top:48px;bottom:-4px;width:3px;border-radius:3px;background:linear-gradient(var(--line),var(--purple));opacity:.55; }
+.level-node:last-child::before { display:none; }
+.level-btn { display:flex;align-items:center;gap:14px;width:100%;background:transparent;color:var(--text);font:inherit;text-align:left;padding:8px;border-radius:14px; }
+.level-btn:hover:not(:disabled) { background:#1a2440;transform:translateX(4px); }
+.level-badge { width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:17px;flex:none;background:#1b2740;border:2px solid var(--line);box-shadow:0 0 0 4px #0b1020; }
+.level-node.completed .level-badge { background:linear-gradient(135deg,var(--green),var(--cyan));color:#06251a;border-color:transparent; }
+.level-node.current .level-badge { background:linear-gradient(135deg,var(--purple),var(--cyan));color:#fff;border-color:transparent;animation:learnio-pulse 1.9s infinite; }
+.level-node.locked { opacity:.55; }
+.level-node.locked .level-badge { background:#141c2e; }
+.level-node.locked .level-btn { cursor:not-allowed; }
+.level-info { display:flex;flex-direction:column;gap:3px;min-width:0; }
+.level-info b { font-size:15px; }
+.level-meta { font-size:12px;color:var(--muted); }
+.level-hint { margin-top:8px; }
+.toast { animation:learnio-pop .25s var(--motion-ease) both; }
+#rewardsContent .card .btn { margin-right:6px; }
+/* Purchasable themes (Rewards shop). */
+body[data-theme="aurora"] { --purple:#5eead4;--cyan:#a78bfa;--bg:#07131a;--panel:#0f1f2b;--line:#1f3a4a;--muted:#9ab8c6; }
+body[data-theme="sunset"] { --purple:#ff7a59;--cyan:#ffd166;--bg:#170d12;--panel:#24141c;--line:#42222f;--muted:#c4a6ae; }
+body[data-theme="forest"] { --purple:#4ade80;--cyan:#a3e635;--bg:#08130d;--panel:#122018;--line:#23402f;--muted:#9dbba8; }
+body[data-theme="ocean"] { --purple:#38bdf8;--cyan:#818cf8;--bg:#07111f;--panel:#0f1c30;--line:#1e3554;--muted:#9db4cc; }
+body .sidebar { background:var(--panel); }
+body .card,body .auth-card { backdrop-filter:blur(4px); }
+body .hero { background:linear-gradient(135deg,#382f72,#1b3153); }
+body[data-theme] .hero { background:linear-gradient(135deg,color-mix(in srgb,var(--purple) 45%,#101827),color-mix(in srgb,var(--cyan) 25%,#101827)); }
+body[data-theme] .auth-screen { background:radial-gradient(circle at 15% 10%,color-mix(in srgb,var(--purple) 28%,transparent) 0,transparent 38%),radial-gradient(circle at 90% 90%,color-mix(in srgb,var(--cyan) 22%,transparent) 0,transparent 35%),var(--bg); }
 .code { tab-size:4; }
-#instructorContent .card,#adminContent .card,#settingsContent .card,#assignmentsContent .card,#projectsContent .card,#achievementsContent .card,#notificationsContent .card { margin-bottom:12px;min-width:0; }
+#instructorContent .card,#adminContent .card,#settingsContent .card,#assignmentsContent .card,#projectsContent .card,#achievementsContent .card,#rewardsContent .card,#notificationsContent .card { margin-bottom:12px;min-width:0; }
 #instructorContent .card .card { background:#10182b; }
 #instructorContent pre { overflow:auto;max-height:300px;padding:12px;background:#080e1b;border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere; }
 #instructorContent textarea,#instructorContent input,#instructorContent select,#adminContent input,#adminContent select,#settingsContent input,#assignmentsContent textarea,#assignmentsContent input { background:#0b1222;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--text);font:inherit; }
@@ -38,4 +94,4 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  .row {flex-wrap:wrap;}
  .chat-input {flex-wrap:wrap;}
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important;}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-delay:0ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important;}}

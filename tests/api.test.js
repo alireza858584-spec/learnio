@@ -9,7 +9,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
     t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
     for(let i=0;i<300;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===299)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
-    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5]);
+    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6]);
     async function call(url,{method='GET',body,cookie,origin}={}){const r=await fetch(base+url,{method,headers:{...(cookie?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{}),...(origin?{origin}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
     async function register(name){const r=await call('/api/auth/register',{method:'POST',body:{name,email:name+'@example.test',password:'test-password-123'}});assert.equal(r.status,201,JSON.stringify(r.data));return {cookie:r.cookie,id:r.data.user.id};}
     const student=await register('student'),teacher=await register('teacher'),other=await register('other'),admin=await register('administrator');
@@ -53,16 +53,46 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const progress=await call('/api/platform/learning',{cookie:student.cookie});assert.equal(progress.data.completedExercises,1);assert.equal(progress.data.achievements.find(x=>x.title==='Code Starter').unlocked,true);
     for(const [courseId,lessonCount] of [['course-javascript-fundamentals',4],['course-java-fundamentals',4],['course-sql-fundamentals',4]]){
         const webCourse=(await call('/api/courses/'+courseId,{cookie:student.cookie})).data.course;
-        assert.equal(webCourse.lessons.length,lessonCount,JSON.stringify(webCourse));assert.equal(webCourse.totalExercises,lessonCount);
-        assert.ok(webCourse.lessons.every(l=>l.content.includes('LEARNIO STUDY GUIDE')&&l.exercises.length===1));
+        assert.equal(webCourse.lessons.length,lessonCount,JSON.stringify(webCourse));assert.equal(webCourse.totalExercises,lessonCount*2);
+        assert.ok(webCourse.lessons.every(l=>l.content.includes('LEARNIO STUDY GUIDE')&&l.exercises.length===2));
+        assert.ok(webCourse.lessons.every(l=>l.content_fa.length>100&&l.title_fa.length>2),'Persian lesson translation');
+        assert.ok(webCourse.title_fa.length>2&&webCourse.description_fa.length>10,'Persian course translation');
     }
+    assert.ok(builtIn.lessons.every(l=>l.content_fa.includes('راهنمای مطالعه')&&l.content_fa.includes('مثال حل‌شده')));
+    assert.ok(nextCourse.lessons.every(l=>l.content_fa.includes('مثال حل‌شده')));
     const jsQuestion=(await call('/api/exercises/learnio-javascript-exercise-introduction',{cookie:student.cookie})).data.exercise;
     assert.ok(jsQuestion.options.includes('const'));assert.equal('answer_json' in jsQuestion,false);
     const jsRight=await call('/api/exercises/learnio-javascript-exercise-introduction/submit',{cookie:student.cookie,method:'POST',body:{code:'const'}});
     assert.equal(jsRight.status,200,JSON.stringify(jsRight.data));assert.equal(jsRight.data.status,'passed');assert.equal(jsRight.data.xpAwarded,30);
     const sqlOutput=await call('/api/exercises/learnio-sql-exercise-aggregation-and-grouping/submit',{cookie:student.cookie,method:'POST',body:{code:'5'}});
     assert.equal(sqlOutput.status,200,JSON.stringify(sqlOutput.data));assert.equal(sqlOutput.data.status,'passed');
+    // Real code execution for JavaScript, SQL and Java (Java requires a local JDK).
+    const jsCode=await call('/api/exercises/learnio-javascript-code-introduction/submit',{cookie:student.cookie,method:'POST',body:{code:"function greet(name) {\n  return 'Hello, ' + name + '!';\n}"}});
+    assert.equal(jsCode.status,200,JSON.stringify(jsCode.data));assert.equal(jsCode.data.status,'passed');assert.equal(jsCode.data.xpAwarded,40);
+    const sqlCode=await call('/api/exercises/learnio-sql-code-introduction/submit',{cookie:student.cookie,method:'POST',body:{code:'SELECT name FROM students ORDER BY name;'}});
+    assert.equal(sqlCode.status,200,JSON.stringify(sqlCode.data));assert.equal(sqlCode.data.status,'passed');assert.equal(sqlCode.data.xpAwarded,40);
+    const javaCode=await call('/api/exercises/learnio-java-code-introduction/submit',{cookie:student.cookie,method:'POST',body:{code:'public class Main { public static void main(String[] args) { System.out.println("Hello, Java!"); } }'}});
+    assert.ok([200,503].includes(javaCode.status),'Java runs or reports a missing runtime: '+JSON.stringify(javaCode.data));
+    if(javaCode.status===200)assert.equal(javaCode.data.status,'passed');
     assert.deepEqual(require('../src/database/seedWebCurriculum').seedWebCurriculum(db),{addedCourses:0,addedLessons:0,addedExercises:0});
+    // XP rewards shop: redeem, spend, equip and reject invalid requests.
+    const rewards0=await call('/api/platform/rewards',{cookie:student.cookie});
+    assert.equal(rewards0.status,200);assert.equal(rewards0.data.xp,245);assert.ok(rewards0.data.rewards.length>=8);
+    assert.equal((await call('/api/platform/rewards/title-explorer/redeem',{cookie:teacher.cookie,method:'POST'})).status,403);
+    assert.equal((await call('/api/platform/rewards/no-such-reward/redeem',{cookie:student.cookie,method:'POST'})).status,404);
+    assert.equal((await call('/api/platform/rewards/title-learnio-legend/redeem',{cookie:student.cookie,method:'POST'})).status,409);
+    const redeem=await call('/api/platform/rewards/title-explorer/redeem',{cookie:student.cookie,method:'POST'});
+    assert.equal(redeem.status,200,JSON.stringify(redeem.data));assert.equal(redeem.data.xp,145);assert.equal(redeem.data.activeTitle,'Code Explorer');
+    assert.equal(redeem.data.rewards.find(r=>r.id==='title-explorer').owned,true);assert.equal(redeem.data.rewards.find(r=>r.id==='title-explorer').equipped,true);
+    assert.equal(db.prepare("SELECT amount FROM xp_ledger WHERE user_id=? AND source_key='reward:title-explorer'").get(student.id).amount,-100);
+    assert.equal((await call('/api/platform/rewards/title-explorer/redeem',{cookie:student.cookie,method:'POST'})).status,409);
+    const unequip=await call('/api/platform/rewards/title-explorer/equip',{cookie:student.cookie,method:'POST'});
+    assert.equal(unequip.status,200);assert.equal(unequip.data.activeTitle,'');
+    const equip=await call('/api/platform/rewards/title-explorer/equip',{cookie:student.cookie,method:'POST'});
+    assert.equal(equip.status,200);assert.equal(equip.data.activeTitle,'Code Explorer');
+    const me=await call('/api/auth/me',{cookie:student.cookie});assert.equal(me.data.user.active_title,'Code Explorer');
+    const theme=await call('/api/platform/rewards/theme-aurora/redeem',{cookie:student.cookie,method:'POST'});
+    assert.equal(theme.status,409,'145 XP is not enough for the 200 XP theme');
     // Standalone questions and projects are not course progress. Lesson completion alone does not count.
     const lesson=await call('/api/platform/author/courses/'+cid+'/lessons',{cookie:teacher.cookie,method:'POST',body:{title:'Course lesson',content:'Practice arithmetic',position:1}});assert.equal(lesson.status,201);const lid=lesson.data.id;
     const makeQuestion=title=>call('/api/platform/author/courses/'+cid+'/questions',{cookie:teacher.cookie,method:'POST',body:{title,description:'Choose the answer',lessonId:lid,type:'choice',options:['3','4'],answer:'4',xpReward:0}});

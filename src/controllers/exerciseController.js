@@ -204,13 +204,13 @@ async function submitExercise(req, res, next) {
             });
         }
 
-        if (!['choice','output'].includes(exercise.activity_type) && exercise.language !== 'python') {
+        if (!['choice','output'].includes(exercise.activity_type) && !['python','javascript','java','sql'].includes(String(exercise.language || '').toLowerCase())) {
             return res.status(400).json({
                 error: 'This exercise language is not supported yet.'
             });
         }
 
-        if (!['choice','output'].includes(exercise.activity_type) && !exercise.function_name) {
+        if (['python','javascript'].includes(String(exercise.language || '').toLowerCase()) && !['choice','output'].includes(exercise.activity_type) && !exercise.function_name) {
             return res.status(500).json({
                 error: 'Exercise configuration is incomplete.'
             });
@@ -472,7 +472,8 @@ async function runExercise(req, res, next) {
         if (typeof code !== 'string' || !code.trim() || code.length > 20000) return res.status(400).json({error:'Invalid source code.'});
         const exercise = db.prepare(`SELECT e.* FROM exercises e JOIN courses c ON c.id=e.course_id WHERE e.id=? AND e.is_published=1 AND c.is_published=1`).get(req.params.id);
         if (!exercise) return res.status(404).json({error:'Exercise not found.'});
-        if (['choice','output'].includes(exercise.activity_type) || exercise.language !== 'python' || !exercise.function_name) return res.status(400).json({error:'Unsupported exercise.'});
+        if (['choice','output'].includes(exercise.activity_type) || !['python','javascript','java','sql'].includes(String(exercise.language || '').toLowerCase())) return res.status(400).json({error:'Unsupported exercise.'});
+        if (['python','javascript'].includes(String(exercise.language || '').toLowerCase()) && !exercise.function_name) return res.status(400).json({error:'Unsupported exercise.'});
         if (!db.prepare('SELECT 1 FROM exercise_test_cases WHERE exercise_id=? AND is_hidden=0').get(exercise.id)) return res.status(409).json({error:'No public tests configured.'});
         const g = await gradeSubmission(exercise, code, {publicOnly:true});
         res.json({status:g.status, testsPassed:g.passed,totalTests:g.total,publicResults:g.publicResults,executionMs:g.executionMs,stdout:g.stdout,stderr:g.stderr});

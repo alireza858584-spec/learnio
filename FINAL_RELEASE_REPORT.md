@@ -1,5 +1,13 @@
 # Learnio — Final Release Report
 
+## Feature-pass update (2026-12-18, later)
+- Persian translations for all 23 lessons and 5 courses, with an English/فارسی lesson toggle, RTL lesson view and Vazirmatn font.
+- JavaScript and SQL code runners (child processes) and a Java runner that uses a local JDK when installed; 12 new code exercises for JavaScript, Java and SQL.
+- XP rewards shop (4 titles, 4 themes) with redeem/equip endpoints and a Rewards page.
+- Game-style level map for lessons, page/card/level animations and purchasable themes.
+- `npm test` 30/30 pass; real DB backed up to `backups/before-persian-rewards-*.db`, migrated to v6 with existing users/submissions preserved and integrity `ok`.
+- Not verified: visual browser check, Java execution (no JDK), Python Docker tests (Docker daemon down). The surrounding UI chrome is still English.
+
 Date: 2026-12-18
 Release candidate location: `C:\Users\BANI\Desktop\learnio-demo`
 Package: `Learnio-Final-Release.zip` (source-only; excludes secrets, database, backups, `node_modules`, `.git`)

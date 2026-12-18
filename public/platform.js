@@ -10,7 +10,11 @@ const platform = (()=>{
     const rootFor=id=>document.getElementById(id+'Content');
     async function view(id){const root=rootFor(id);if(!root||!currentUser)return;const userId=currentUser.id;root.replaceChildren(el('p','Loading…','muted'));try{
         const content=document.createDocumentFragment();
-        if(id==='achievements'){
+        if(id==='rewards'){
+            const d=await request('/rewards');
+            const head=card(content,'Your XP');info(head,`${d.xp} XP available · Level ${d.level}`);info(head,'Earn XP by completing lessons and exercises. Spend it on themes and titles.');
+            for(const r of d.rewards){const c=card(content,r.name+(r.owned?' ✓':''));info(c,r.description);info(c,r.type==='theme'?'Theme':'Profile title');if(r.owned){const state=el('p',r.equipped?'Equipped':'Owned','small muted');c.append(state);btn(c,r.equipped?'Unequip':'Equip',async()=>{const res=await request('/rewards/'+r.id+'/equip','POST');applyRewardState(res);notify(r.equipped?'Unequipped.':'Equipped.');await view(id);});}else{const b=btn(c,`Redeem · ${r.cost} XP`,async()=>{if(!window.confirm(`Spend ${r.cost} XP on ${r.name}?`))return;const res=await request('/rewards/'+r.id+'/redeem','POST');applyRewardState(res);notify('Reward unlocked!');await view(id);});if(d.xp<r.cost){b.disabled=true;info(c,'You need more XP for this reward.');}}}
+        } else if(id==='achievements'){
             const d=await request('/learning');const c=card(content,'Learning progress');info(c,`${d.xp} XP · Level ${d.level} · ${d.streak} day streak (UTC) · ${d.completedExercises} completed exercises`);for(const a of d.achievements){const x=card(content,a.title);info(x,a.description);info(x,a.unlocked?'Unlocked · '+a.unlockedAt+' UTC':'Locked · '+a.progress+' / '+a.target);const bar=el('progress');bar.max=a.target;bar.value=a.progress;bar.setAttribute('aria-label',a.title+' progress');x.append(bar);}
         } else if(id==='projects'){
             const d=await request('/projects');if(!d.projects.length)info(content,'No published projects yet. Instructors can create a Python project in the course authoring panel.');for(const p of d.projects){const c=card(content,p.title);info(c,p.description);info(c,p.completed_at?'Completed':`Reward: ${p.xp_reward} XP`);btn(c,'Open project',async()=>{go('exercise',{exerciseId:p.id});});}

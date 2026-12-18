@@ -55,6 +55,15 @@ const migrations = [
     }},
     {version:5,up(db){db.exec(`
         CREATE TABLE user_achievements (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, achievement_id TEXT NOT NULL, unlocked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,achievement_id));
+    `);}},
+    {version:6,up(db){db.exec(`
+        ALTER TABLE lessons ADD COLUMN title_fa TEXT NOT NULL DEFAULT '';
+        ALTER TABLE lessons ADD COLUMN content_fa TEXT NOT NULL DEFAULT '';
+        ALTER TABLE courses ADD COLUMN title_fa TEXT NOT NULL DEFAULT '';
+        ALTER TABLE courses ADD COLUMN description_fa TEXT NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN active_theme TEXT NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN active_title TEXT NOT NULL DEFAULT '';
+        CREATE TABLE user_rewards (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, reward_id TEXT NOT NULL, redeemed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,reward_id));
     `);}}
 ];
 function migrate(db) {

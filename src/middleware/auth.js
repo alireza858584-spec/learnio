@@ -14,7 +14,7 @@ function authenticate(req, res, next) {
         const payload = jwt.verify(token, process.env.JWT_SECRET, {issuer:'learnio', algorithms:['HS256']});
 
         const user = db.prepare(`
-            SELECT id, name, email, role, xp, level, email_verified_at
+            SELECT id, name, email, role, xp, level, email_verified_at, active_theme, active_title
             FROM users
             WHERE id = ? AND account_status = 'active'
         `).get(payload.sub);
