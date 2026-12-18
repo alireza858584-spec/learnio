@@ -268,6 +268,7 @@ body.session-checking::before {
 <button data-page="exercise">Practice lab</button>
 <button data-page="projects">Projects</button>
 <button data-page="ai">AI Tutor</button>
+<button data-page="premium">خرید اشتراک</button>
 <button data-page="achievements">Achievements</button>
 <button data-page="rewards">Rewards</button>
 <button id="instructorNav" data-page="instructor" hidden>Instructor panel</button>
@@ -457,14 +458,17 @@ body.session-checking::before {
 
 <section class="page" id="projects"><h1>Projects</h1><div id="projectsContent"></div></section>
 
-<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Premium membership required.</p><p id="aiMembershipStatus" class="small muted" role="status">Checking membership…</p><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" disabled maxlength="4000" placeholder="Ask anything about programming..."><button class="btn" disabled data-learnio-action="ask-ai">Send</button></div><label class="small muted" style="display:block;margin-top:10px"><input type="checkbox" disabled id="includeCurrentCode"> Include my current exercise code with this question</label></div><p class="small muted">When enabled, the current exercise code is sent to the AI provider along with your question.</p><p class="small muted">Powered by Learnio AI Tutor.</p></section>
+<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Premium membership required.</p><p id="aiMembershipStatus" class="small muted" role="status">Checking membership…</p><div class="ai-lock-wrap" id="aiLockWrap"><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" disabled maxlength="4000" placeholder="Ask anything about programming..."><button class="btn" disabled data-learnio-action="ask-ai">Send</button></div><label class="small muted" style="display:block;margin-top:10px"><input type="checkbox" disabled id="includeCurrentCode"> Include my current exercise code with this question</label></div><div class="ai-lock-overlay" id="aiLockOverlay" role="region" aria-label="Premium lock" hidden><div class="ai-lock-box"><div class="ai-lock-icon" aria-hidden="true">🔒</div><h2>برای استفاده از این بخش اکانت Premium بخرید</h2><p class="muted">AI Tutor فقط برای اعضای Premium فعال است.</p><p class="premium-price-sm">۱۸۹٬۰۰۰ تومان</p><button class="btn" type="button" data-learnio-action="go-premium">خرید اشتراک</button></div></div></div><p class="small muted">When enabled, the current exercise code is sent to the AI provider along with your question.</p><p class="small muted">Powered by Learnio AI Tutor.</p></section>
 
 <section class="page" id="achievements"><h1>Achievements</h1><div id="achievementsContent"></div></section>
 
-<section class="page" id="rewards"><h1>Rewards shop</h1><p class="sub">Spend your XP on themes and titles for your profile.</p><div id="rewardsContent"></div></section>
+<section class="page" id="rewards"><h1>Rewards shop</h1><p class="sub">Spend your XP on themes and titles for your profile. Use Preview to try a theme before you buy it.</p><div id="rewardsContent"></div></section>
+
+<section class="page" id="premium" dir="rtl"><div class="tag">PREMIUM</div><h1>خرید اشتراک Premium</h1><p class="sub">دسترسی کامل به AI Tutor برای یادگیری سریع‌تر.</p><div id="premiumContent"></div></section>
 
 <section class="page" id="assignments"><h1>Assignments</h1><div id="assignmentsContent"></div></section><section class="page" id="admin"><h1>Administration</h1><div id="adminContent"></div></section><section class="page" id="notifications"><h1>Notifications</h1><div id="notificationsContent"></div></section><section class="page" id="settings"><h1>Profile and settings</h1><div id="settingsContent"></div></section><section class="page" id="instructor"><h1>Instructor dashboard</h1><div id="instructorContent"></div></section>
 </main></div>
+<div class="theme-preview-bar" id="themePreviewBar" role="status" hidden><span id="themePreviewText"></span><button class="btn secondary" type="button" data-learnio-action="stop-theme-preview">Exit preview</button></div>
 <div class="toast" id="toast"></div>
 <script src="/platform.js"></script>
 <script>
@@ -475,9 +479,32 @@ let aiHistoryLoadedFor = null;
 let aiHistoryPromise = null;
 let authMode = 'login';
 let lessonLanguage = 'en';
+let themePreview = null;
 try { lessonLanguage = localStorage.getItem('learnio-lesson-lang') === 'fa' ? 'fa' : 'en'; } catch (_) { lessonLanguage = 'en'; }
 
+function startThemePreview(theme, name) {
+    themePreview = theme;
+    document.body.dataset.theme = theme;
+    const bar = document.getElementById('themePreviewBar');
+    const text = document.getElementById('themePreviewText');
+    if (text) text.textContent = `Previewing: ${name} (not saved)`;
+    if (bar) bar.hidden = false;
+}
+
+function stopThemePreview() {
+    themePreview = null;
+    if (currentUser && currentUser.active_theme) document.body.dataset.theme = currentUser.active_theme;
+    else delete document.body.dataset.theme;
+    const bar = document.getElementById('themePreviewBar');
+    if (bar) bar.hidden = true;
+}
+
+function getThemePreview() { return themePreview; }
+
 function applyTheme(theme, title) {
+    themePreview = null;
+    const previewBar = document.getElementById('themePreviewBar');
+    if (previewBar) previewBar.hidden = true;
     if (theme) document.body.dataset.theme = theme;
     else delete document.body.dataset.theme;
     const badge = document.getElementById('activeTitle');
@@ -578,6 +605,10 @@ function setAuthMode(mode) {
 
 function showAuth(message = '', mode = 'login') {
     currentUser = null;
+    themePreview = null;
+    const previewBar = document.getElementById('themePreviewBar');
+    if (previewBar) previewBar.hidden = true;
+    delete document.body.dataset.theme;
     clearExerciseState();
 
     document.body.classList.remove('authenticated');
@@ -1020,7 +1051,7 @@ function go(id, options = {}) {
     if (id === 'ai') void refreshAiMembership();
     if (id === 'courses') loadCourses();
     if (id === 'exercise') loadExercise(options.exerciseId || 'exercise-add-numbers');
-    if (['projects','achievements','instructor','admin','assignments','notifications','settings','rewards'].includes(id)) platform.view(id);
+    if (['projects','achievements','instructor','admin','assignments','notifications','settings','rewards','premium'].includes(id)) platform.view(id);
 
     document.querySelectorAll('.nav button').forEach(button => {
         const active=button.dataset.page===id;
@@ -2382,10 +2413,15 @@ async function refreshAiMembership() {
     try {
         const membership=await apiRequest('/api/platform/membership');
         if(currentUser?.id!==userId||requestId!==aiMembershipRequest)return;
-        const allowed=membership.aiEnabled===true&&membership.remaining>0;
+        const locked=membership.aiEnabled!==true;
+        const allowed=!locked&&membership.remaining>0;
         const busy=button.textContent==='Thinking...';
         input.disabled=button.disabled=checkbox.disabled=!allowed||busy;
-        status.textContent=!membership.aiEnabled?'AI Tutor is a Premium feature. Contact your administrator to upgrade.':membership.remaining===0?'Daily AI reply limit reached.':`Premium · ${membership.remaining} AI replies remaining today`;
+        const wrap=document.getElementById('aiLockWrap');
+        const overlay=document.getElementById('aiLockOverlay');
+        if(wrap)wrap.classList.toggle('locked',locked);
+        if(overlay)overlay.hidden=!locked;
+        status.textContent=locked?'AI Tutor is a Premium feature. Buy Premium to unlock it.':membership.remaining===0?'Daily AI reply limit reached.':`Premium · ${membership.remaining} AI replies remaining today`;
     } catch(error) {
         if(currentUser?.id===userId&&requestId===aiMembershipRequest)status.textContent='Unable to verify membership. Reopen AI Tutor to retry.';
     }
@@ -2686,6 +2722,15 @@ document.addEventListener('click', function (event) {
 
         case 'ask-ai':
             askAI();
+            break;
+
+        case 'go-premium':
+            go('premium');
+            break;
+
+        case 'stop-theme-preview':
+            stopThemePreview();
+            notify('Preview closed.');
             break;
 
         case 'open-course':

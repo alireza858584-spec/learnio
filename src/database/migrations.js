@@ -64,6 +64,10 @@ const migrations = [
         ALTER TABLE users ADD COLUMN active_theme TEXT NOT NULL DEFAULT '';
         ALTER TABLE users ADD COLUMN active_title TEXT NOT NULL DEFAULT '';
         CREATE TABLE user_rewards (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, reward_id TEXT NOT NULL, redeemed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,reward_id));
+    `);}},
+    {version:7,up(db){db.exec(`
+        CREATE TABLE subscription_requests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')), price_toman INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, resolved_at TEXT, resolved_by TEXT REFERENCES users(id) ON DELETE SET NULL);
+        CREATE INDEX subscription_requests_user ON subscription_requests(user_id, created_at);
     `);}}
 ];
 function migrate(db) {

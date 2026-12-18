@@ -9,7 +9,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
     t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
     for(let i=0;i<300;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===299)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
-    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6]);
+    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6,7]);
     async function call(url,{method='GET',body,cookie,origin}={}){const r=await fetch(base+url,{method,headers:{...(cookie?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{}),...(origin?{origin}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
     async function register(name){const r=await call('/api/auth/register',{method:'POST',body:{name,email:name+'@example.test',password:'test-password-123'}});assert.equal(r.status,201,JSON.stringify(r.data));return {cookie:r.cookie,id:r.data.user.id};}
     const student=await register('student'),teacher=await register('teacher'),other=await register('other'),admin=await register('administrator');
@@ -118,6 +118,21 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call(membershipPath,{cookie:admin.cookie,method:'PUT',body:{plan:'premium',days:30}})).status,200);assert.equal((await readPlan()).plan,'premium');assert.equal((await readPlan()).remaining,100);assert.equal((await readPlan()).aiEnabled,true);
     db.prepare("UPDATE entitlements SET expires_at=0 WHERE user_id=? AND feature='advanced_ai'").run(student.id);assert.equal((await readPlan()).plan,'free');
     assert.equal((await call(membershipPath,{cookie:admin.cookie,method:'PUT',body:{plan:'free'}})).status,200);assert.equal((await readPlan()).plan,'free');
+    // Premium purchase page: fixed price, purchase request, admin approve/reject.
+    const offer=await call('/api/platform/premium',{cookie:other.cookie});
+    assert.equal(offer.status,200);assert.equal(offer.data.priceToman,189000);assert.equal(offer.data.days,30);assert.equal(offer.data.membership.plan,'free');assert.equal(offer.data.latestRequest,null);
+    assert.equal((await call('/api/platform/admin/subscription-requests',{cookie:other.cookie})).status,403);
+    const req1=await call('/api/platform/premium/request',{cookie:other.cookie,method:'POST',body:{}});assert.equal(req1.status,201,JSON.stringify(req1.data));assert.equal(req1.data.status,'pending');assert.equal(req1.data.request.price_toman,189000);
+    const req2=await call('/api/platform/premium/request',{cookie:other.cookie,method:'POST',body:{}});assert.equal(req2.status,200);assert.equal(req2.data.request.id,req1.data.request.id);
+    const reqList=await call('/api/platform/admin/subscription-requests',{cookie:admin.cookie});assert.equal(reqList.status,200);assert.ok(reqList.data.requests.some(r=>r.id===req1.data.request.id&&r.status==='pending'&&r.email==='other@example.test'));
+    const approved=await call('/api/platform/admin/subscription-requests/'+req1.data.request.id+'/approve',{cookie:admin.cookie,method:'POST'});assert.equal(approved.status,200);assert.equal(approved.data.status,'approved');
+    assert.equal((await call('/api/platform/membership',{cookie:other.cookie})).data.plan,'premium');
+    assert.equal((await call('/api/platform/premium/request',{cookie:other.cookie,method:'POST',body:{}})).status,409);
+    assert.equal((await call('/api/platform/admin/subscription-requests/'+req1.data.request.id+'/approve',{cookie:admin.cookie,method:'POST'})).status,409);
+    assert.equal((await call('/api/platform/admin/subscription-requests/no-such-id/reject',{cookie:admin.cookie,method:'POST'})).status,404);
+    const teacherReq=await call('/api/platform/premium/request',{cookie:teacher.cookie,method:'POST',body:{}});assert.equal(teacherReq.status,201);
+    const rejected=await call('/api/platform/admin/subscription-requests/'+teacherReq.data.request.id+'/reject',{cookie:admin.cookie,method:'POST'});assert.equal(rejected.status,200);assert.equal(rejected.data.status,'rejected');
+    assert.equal((await call('/api/platform/membership',{cookie:teacher.cookie})).data.plan,'free');
     const usageInsert=db.prepare("INSERT INTO ai_usage(user_id,model,prompt_tokens,completion_tokens) VALUES (?,'test',1,1)");
     for(let i=0;i<20;i++)usageInsert.run(student.id);
     assert.equal((await readPlan()).remaining,0);

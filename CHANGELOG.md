@@ -1,5 +1,11 @@
 # Changelog
 
+## Theme previews, AI Tutor lock and Premium purchase page (2026-12-18)
+- Rewards shop shows a color preview for each theme and a Preview button that applies the theme temporarily, with an Exit preview bar. Preview does not save an active theme.
+- AI Tutor shows a blurred chat with a lock overlay and the Persian message «برای استفاده از این بخش اکانت Premium بخرید» plus a button to the Premium page for Free accounts.
+- New Premium page (`#premium`) with 189,000 toman price and 30-day plan. Online payment is not connected: learners submit a purchase request, administrators approve or reject it in the Admin panel, and approval activates Premium for 30 days. Migration 7 adds `subscription_requests`. API: `GET /api/platform/premium`, `POST /api/platform/premium/request`, `GET /api/platform/admin/subscription-requests`, `POST /api/platform/admin/subscription-requests/:id/approve|reject`.
+- `npm test`: 30/30 pass. Browser visual verification was not performed.
+
 ## Persian lessons, multi-language code runners, XP rewards and game-style UI (2026-12-18)
 - Migration 6: adds `lessons.title_fa`, `lessons.content_fa`, `courses.title_fa`, `courses.description_fa`, `users.active_theme`, `users.active_title` and the `user_rewards` table. Existing learner data is untouched.
 - Persian translations for all 23 built-in lessons and all 5 courses (`src/database/translationsFa.js`), seeded idempotently. Lesson reader has an English/فارسی toggle with RTL typography; course map also uses Persian titles when selected.

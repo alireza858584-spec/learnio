@@ -9,6 +9,7 @@ const {gradeSubmission} = require('../services/gradingService');
 const {rateLimit} = require('express-rate-limit');
 const {reviewSubmission}=require('../services/instructorAiReview');
 const {listRewards,redeemReward,equipReward}=require('../services/rewards');
+const {getSubscriptionState,requestSubscription,listSubscriptionRequests,resolveSubscriptionRequest}=require('../services/subscription');
 const router = express.Router();
 router.use(authenticate);
 const role = (...roles) => (req,res,next) => roles.includes(req.user.role) ? next() : res.status(403).json({error:'Permission denied.'});
@@ -131,6 +132,16 @@ router.put('/admin/users/:id/entitlements',admin,(req,res)=>{
     db.transaction(()=>{db.prepare('INSERT INTO entitlements(user_id,feature,expires_at) VALUES (?,?,?) ON CONFLICT(user_id,feature) DO UPDATE SET expires_at=excluded.expires_at').run(req.params.id,p.feature,p.expiresAt);audit(req.user.id,'entitlement.updated',req.params.id);})();res.json({ok:true});
 });
 router.get('/membership',(req,res)=>res.json(getMembership(db,req.user.id)));
+router.get('/premium',(req,res)=>res.json({...getSubscriptionState(db,req.user.id),membership:getMembership(db,req.user.id)}));
+router.post('/premium/request',rateLimit({windowMs:60000,limit:5,keyGenerator:req=>req.user.id}),(req,res,next)=>{
+    try{const result=requestSubscription(db,req.user.id);res.status(result.created?201:200).json({...result,status:result.request.status});}
+    catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message,code:error.code});next(error);}
+});
+router.get('/admin/subscription-requests',admin,(req,res)=>res.json({requests:listSubscriptionRequests(db)}));
+for(const action of ['approve','reject'])router.post('/admin/subscription-requests/:id/'+action,admin,(req,res,next)=>{
+    try{res.json(resolveSubscriptionRequest(db,req.user.id,req.params.id,action));}
+    catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message});next(error);}
+});
 router.get('/admin/users/:id/membership',admin,(req,res)=>{
     if(!db.prepare('SELECT 1 FROM users WHERE id=?').get(req.params.id))return notFound(res);
     res.json(getMembership(db,req.params.id));

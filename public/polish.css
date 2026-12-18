@@ -65,6 +65,41 @@ body[data-theme="aurora"] { --purple:#5eead4;--cyan:#a78bfa;--bg:#07131a;--panel
 body[data-theme="sunset"] { --purple:#ff7a59;--cyan:#ffd166;--bg:#170d12;--panel:#24141c;--line:#42222f;--muted:#c4a6ae; }
 body[data-theme="forest"] { --purple:#4ade80;--cyan:#a3e635;--bg:#08130d;--panel:#122018;--line:#23402f;--muted:#9dbba8; }
 body[data-theme="ocean"] { --purple:#38bdf8;--cyan:#818cf8;--bg:#07111f;--panel:#0f1c30;--line:#1e3554;--muted:#9db4cc; }
+/* Theme previews in the Rewards shop. */
+.theme-preview { border-radius:12px; overflow:hidden; border:1px solid var(--line); display:grid; grid-template-columns:64px 1fr; height:132px; margin:10px 0 6px; max-width:420px; }
+.theme-preview[data-theme-preview="aurora"] { --tp-purple:#5eead4;--tp-cyan:#a78bfa;--tp-bg:#07131a;--tp-panel:#0f1f2b;--tp-line:#1f3a4a;--tp-muted:#9ab8c6; }
+.theme-preview[data-theme-preview="sunset"] { --tp-purple:#ff7a59;--tp-cyan:#ffd166;--tp-bg:#170d12;--tp-panel:#24141c;--tp-line:#42222f;--tp-muted:#c4a6ae; }
+.theme-preview[data-theme-preview="forest"] { --tp-purple:#4ade80;--tp-cyan:#a3e635;--tp-bg:#08130d;--tp-panel:#122018;--tp-line:#23402f;--tp-muted:#9dbba8; }
+.theme-preview[data-theme-preview="ocean"] { --tp-purple:#38bdf8;--tp-cyan:#818cf8;--tp-bg:#07111f;--tp-panel:#0f1c30;--tp-line:#1e3554;--tp-muted:#9db4cc; }
+.tp-sidebar { background:var(--tp-panel); border-right:1px solid var(--tp-line); padding:10px 8px; display:flex; flex-direction:column; gap:7px; }
+.tp-dot { height:7px; border-radius:6px; background:var(--tp-muted); opacity:.5; }
+.tp-dot:first-child { background:var(--tp-purple); opacity:1; }
+.tp-main { background:var(--tp-bg); padding:10px; display:flex; flex-direction:column; gap:8px; }
+.tp-hero { height:26px; border-radius:8px; background:linear-gradient(135deg,var(--tp-purple),var(--tp-cyan)); }
+.tp-card { flex:1; border-radius:8px; background:var(--tp-panel); border:1px solid var(--tp-line); padding:8px; display:flex; flex-direction:column; gap:7px; }
+.tp-line { height:6px; border-radius:4px; background:var(--tp-muted); opacity:.55; }
+.tp-btn { height:13px; width:68px; border-radius:5px; background:var(--tp-purple); }
+.tp-progress { height:5px; border-radius:4px; background:var(--tp-line); overflow:hidden; }
+.tp-progress span { display:block; height:100%; width:65%; background:linear-gradient(90deg,var(--tp-purple),var(--tp-cyan)); }
+.theme-preview-bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:20; display:flex; align-items:center; gap:12px; background:#1a2440; border:1px solid var(--purple); padding:10px 14px; border-radius:12px; box-shadow:0 12px 34px #0007; max-width:calc(100% - 24px); }
+.theme-preview-bar[hidden] { display:none; }
+/* AI Tutor lock for Free accounts. */
+.ai-lock-wrap { position:relative; }
+.ai-lock-wrap.locked .chat { filter:blur(5px); pointer-events:none; user-select:none; }
+.ai-lock-overlay { position:absolute; inset:0; display:grid; place-items:center; padding:16px; border-radius:16px; background:rgba(8,12,24,.5); z-index:2; text-align:center; }
+.ai-lock-overlay[hidden] { display:none; }
+.ai-lock-box { max-width:420px; background:var(--panel); border:1px solid var(--purple); border-radius:16px; padding:24px; box-shadow:0 18px 50px #0007; }
+.ai-lock-icon { width:64px; height:64px; margin:0 auto; display:grid; place-items:center; font-size:30px; border-radius:50%; background:linear-gradient(135deg,var(--purple),var(--cyan)); box-shadow:0 0 0 8px #8b72ff22; }
+.ai-lock-box h2 { margin:14px 0 6px; font-size:20px; line-height:1.6; }
+.ai-lock-box p { margin:6px 0 12px; }
+.premium-price-sm { font-weight:800; font-size:20px !important; color:var(--text) !important; }
+/* Premium purchase page. */
+#premiumContent .card { margin-bottom:12px; }
+.premium-card { max-width:560px; background:linear-gradient(135deg,color-mix(in srgb,var(--purple) 22%,var(--panel)),var(--panel)); border:1px solid var(--purple); border-radius:18px; padding:24px; margin-bottom:16px; }
+.premium-price { font:800 34px 'Space Grotesk','Vazirmatn',sans-serif; margin:8px 0 4px; }
+.premium-features { list-style:none; padding:0; margin:14px 0; display:flex; flex-direction:column; gap:8px; }
+.premium-features li::before { content:'✓'; color:var(--green); margin-left:8px; font-weight:800; }
+.premium-status { padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:#0b1222; line-height:1.9; margin:12px 0; }
 body .sidebar { background:var(--panel); }
 body .card,body .auth-card { backdrop-filter:blur(4px); }
 body .hero { background:linear-gradient(135deg,#382f72,#1b3153); }
