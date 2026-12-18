@@ -81,8 +81,19 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const extra=(await call('/api/courses?difficulty=advanced',{cookie:student.cookie})).data.courses;
     assert.ok(['course-python-advanced','course-javascript-advanced','course-java-advanced','course-sql-advanced'].every(id=>extra.some(c=>c.id===id)));
     const jsAdv=(await call('/api/courses/course-javascript-advanced',{cookie:student.cookie})).data.course;
-    assert.equal(jsAdv.lessons.length,3);assert.equal(jsAdv.totalExercises,3);
+    assert.equal(jsAdv.lessons.length,3);assert.equal(jsAdv.totalExercises,6);
     assert.ok(jsAdv.lessons.every(l=>l.content.includes('LEARNIO STUDY GUIDE')&&l.content.includes('WORKED EXAMPLE')&&l.content.includes('COMMON MISTAKES')));
+    // Every intermediate and advanced lesson now has a write-and-run code exercise.
+    assert.ok(jsAdv.lessons.every(l=>l.exercises[0].activity_type==='code'&&l.exercises.some(e=>e.activity_type==='code')));
+    assert.deepEqual(require('../src/database/seedLessonCode').seedLessonCode(db),{added:0});
+    for(const cid of ['course-python-advanced','course-javascript-intermediate','course-java-intermediate','course-sql-intermediate','course-sql-advanced']){const cc=(await call('/api/courses/'+cid,{cookie:student.cookie})).data.course;assert.ok(cc.lessons.every(l=>l.exercises[0].activity_type==='code'),cid+' lessons have a code exercise');}
+    const learner=await register('learner');
+    const runJsObj=await call('/api/exercises/learnio-javascript-intermediate-code-objects/run',{cookie:learner.cookie,method:'POST',body:{code:'function upgradeShip(ship, newSpeed) { return { ...ship, speed: newSpeed }; }'}});assert.equal(runJsObj.status,200,JSON.stringify(runJsObj.data));assert.equal(runJsObj.data.testsPassed,2);assert.equal(runJsObj.data.totalTests,2);
+    const runAsync=await call('/api/exercises/learnio-javascript-intermediate-code-async/run',{cookie:learner.cookie,method:'POST',body:{code:'async function countBounties(ids) { const list = await Promise.resolve(ids); return list.length; }'}});assert.equal(runAsync.status,200,JSON.stringify(runAsync.data));assert.equal(runAsync.data.testsPassed,2);
+    const runClosure=await call('/api/exercises/learnio-javascript-advanced-code-closures/run',{cookie:learner.cookie,method:'POST',body:{code:'function vaultCheck(code, attempts) { const check = input => input === code; return attempts.map(check); }'}});assert.equal(runClosure.status,200,JSON.stringify(runClosure.data));assert.equal(runClosure.data.testsPassed,2);
+    const runSqlWindow=await call('/api/exercises/learnio-sql-intermediate-code-window-functions/run',{cookie:learner.cookie,method:'POST',body:{code:'SELECT class, student, ROW_NUMBER() OVER (PARTITION BY class ORDER BY score DESC) AS position FROM results ORDER BY class, position;'}});assert.equal(runSqlWindow.status,200,JSON.stringify(runSqlWindow.data));assert.equal(runSqlWindow.data.testsPassed,1);
+    const runPy=await call('/api/exercises/learnio-python-advanced-code-comprehensions/run',{cookie:learner.cookie,method:'POST',body:{code:'def rich_houses(debts, minimum):\n    return {row["house"]: row["gold"] for row in debts if row["gold"] > minimum}'}});assert.ok([200,503].includes(runPy.status),'Python runs on Docker or local interpreter: '+JSON.stringify(runPy.data));if(runPy.status===200)assert.equal(runPy.data.testsPassed,2);
+    const runJava=await call('/api/exercises/learnio-java-intermediate-code-collections/run',{cookie:learner.cookie,method:'POST',body:{code:'import java.util.*; public class Main { public static void main(String[] a) { Set<String> s = new HashSet<>(List.of("Stark","Lannister","Stark")); List<String> l = new ArrayList<>(s); Collections.sort(l); System.out.println(s.size()); System.out.println(l); } }'}});assert.ok([200,503].includes(runJava.status),'Java runs or reports a missing JDK: '+JSON.stringify(runJava.data));if(runJava.status===200)assert.equal(runJava.data.testsPassed,1);
     // Curated projects appear automatically and stay locked until their lesson is completed.
     const projectList=await call('/api/platform/projects',{cookie:student.cookie});assert.equal(projectList.status,200);
     const curated=projectList.data.projects;
@@ -210,7 +221,6 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,200);assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,400);
     const unavailable=await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'hello'}});assert.equal(unavailable.status,502);assert.equal(unavailable.data.code,'AI_PROVIDER_FAILURE');
     // Tutor role upgrade: 50,000 toman request, admin approve/reject, role changes to instructor.
-    const learner=await register('learner');
     const t0=await call('/api/platform/tutor',{cookie:learner.cookie});assert.equal(t0.status,200);assert.equal(t0.data.priceToman,50000);assert.equal(t0.data.role,'student');assert.equal(t0.data.latestRequest,null);
     assert.equal((await call('/api/platform/admin/tutor-requests',{cookie:learner.cookie})).status,403);
     const tr1=await call('/api/platform/tutor/request',{cookie:learner.cookie,method:'POST',body:{}});assert.equal(tr1.status,201,JSON.stringify(tr1.data));assert.equal(tr1.data.request.price_toman,50000);
@@ -227,7 +237,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call('/api/auth/me',{cookie:student.cookie})).data.user.role,'student');
     // Animated gifts: spend XP, send to another learner, reject bad input.
     db.prepare('UPDATE users SET xp=300 WHERE id=?').run(learner.id);
-    const g0=await call('/api/platform/gifts',{cookie:learner.cookie});assert.equal(g0.status,200);assert.equal(g0.data.xp,300);assert.ok(g0.data.gifts.length>=185);assert.ok(g0.data.gifts.every(g=>g.emoji&&g.animation&&g.art&&g.category&&g.franchise&&g.description));assert.deepEqual(g0.data.categories,['Movies & TV','Video games','Anime & animation']);assert.notEqual(g0.data.gifts.find(g=>g.id==='gift-elden-ring').art,g0.data.gifts.find(g=>g.id==='gift-one-ring').art);
+    const g0=await call('/api/platform/gifts',{cookie:learner.cookie});assert.equal(g0.status,200);assert.equal(g0.data.xp,300);assert.ok(g0.data.gifts.length>=185);assert.ok(g0.data.gifts.every(g=>g.emoji&&g.animation&&g.art&&g.art.includes('<svg')&&g.bg&&g.category&&g.franchise&&g.description));assert.deepEqual(g0.data.categories,['Movies & TV','Video games','Anime & animation']);assert.notEqual(g0.data.gifts.find(g=>g.id==='gift-elden-ring').art,g0.data.gifts.find(g=>g.id==='gift-one-ring').art);
     assert.equal((await call('/api/platform/gifts/no-such-gift/send',{cookie:learner.cookie,method:'POST',body:{email:'student@example.test'}})).status,404);
     // A learner can buy a gift for their own collection.
     const selfGift=await call('/api/platform/gifts/gift-golden-runes/send',{cookie:learner.cookie,method:'POST',body:{email:'learner@example.test',message:'Mine'}});

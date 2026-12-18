@@ -1536,7 +1536,8 @@ function movePracticeLab(targetId) {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'btn secondary' + (String(exercise.id) === String(activeExerciseId) ? ' active' : '');
-                button.textContent = exercise.title;
+                const isCode = !['choice', 'output'].includes(exercise.activity_type);
+                button.textContent = (isCode ? 'Practice: ' : 'Quiz: ') + exercise.title;
                 button.dataset.learnioAction = 'select-lesson-exercise';
                 button.dataset.exerciseId = exercise.id;
                 tabs.appendChild(button);

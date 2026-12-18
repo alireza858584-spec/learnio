@@ -1,5 +1,6 @@
 // Full collectible gift catalog, grouped by category and franchise.
-// Every gift has its own emoji-based SVG art so items stay visually distinct.
+// Every gift has a detailed hand-drawn SVG illustration and a themed backdrop.
+const { artFor, bgFor } = require('./giftArt');
 const svg = inner => `<svg viewBox="0 0 120 80" width="104" height="70" role="img" aria-hidden="true" focusable="false">${inner}</svg>`;
 const emojiArt = emoji => svg(`<circle cx="60" cy="40" r="34" fill="#ffffff17"/><text x="60" y="55" font-size="44" text-anchor="middle">${emoji}</text>`);
 
@@ -11,8 +12,10 @@ const oneRingArt = svg(`<defs><radialGradient id="orG" cx="50%" cy="50%" r="50%"
 const erdtreeArt = svg(`<defs><linearGradient id="etG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#78350f"/></linearGradient></defs><circle cx="60" cy="36" r="34" fill="#f59e0b" opacity=".14"/><path d="M60 74 V36" stroke="url(#etG)" stroke-width="7" stroke-linecap="round"/><path d="M60 46 L42 30 M60 42 L78 26 M60 54 L36 44 M60 52 L84 42 M60 34 L48 16 M60 32 L72 14" stroke="url(#etG)" stroke-width="4" stroke-linecap="round" fill="none"/><g fill="#fbbf24" opacity=".9"><circle cx="44" cy="24" r="5"/><circle cx="74" cy="18" r="5"/><circle cx="34" cy="42" r="4"/><circle cx="86" cy="38" r="4"/><circle cx="60" cy="12" r="5"/><circle cx="56" cy="30" r="4"/></g><path d="M44 74 H76" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>`);
 const goldenRunesArt = svg(`<defs><radialGradient id="grG" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fef08a"/><stop offset="1" stop-color="#b45309"/></radialGradient></defs><circle cx="60" cy="42" r="28" fill="#fbbf24" opacity=".15"/><g fill="url(#grG)" stroke="#fde68a" stroke-width="1.5"><circle cx="42" cy="34" r="9"/><circle cx="68" cy="28" r="7"/><circle cx="78" cy="48" r="10"/><circle cx="52" cy="56" r="8"/><circle cx="32" cy="52" r="5"/></g><g stroke="#78350f" stroke-width="2" fill="none" stroke-linecap="round"><path d="M38 34 h8 M42 30 v8"/><path d="M64 26 l4 4 l4 -4"/><path d="M73 48 h10 M78 43 v10"/><path d="M48 56 l4 -4 l4 4"/></g><g fill="#fef9c3"><path d="M96 16 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z"/><path d="M22 20 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5 z"/><path d="M56 8 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5 z"/></g>`);
 
-const item = (id, name, category, franchise, emoji, animation, priceXp, description, art) =>
-    ({ id: 'gift-' + id, name, category, franchise, emoji, animation, priceXp, description, art: art || emojiArt(emoji) });
+const item = (id, name, category, franchise, emoji, animation, priceXp, description) => {
+    const id2 = 'gift-' + id;
+    return { id: id2, name, category, franchise, emoji, animation, priceXp, description, art: artFor({ id: id2 }), bg: bgFor(franchise) };
+};
 
 const catalog = [
     // 1. Movies and TV

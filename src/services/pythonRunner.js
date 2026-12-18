@@ -2,7 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { randomUUID } = require('crypto');
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, spawnSync } = require('child_process');
 const { promisify } = require('node:util');
 const execFileAsync=promisify(execFile);
 
@@ -151,8 +151,9 @@ def run_one_test(source, function_name, args, time_limit_ms):
     }
 
     try:
-        signal.signal(signal.SIGALRM, timeout_handler)
-        signal.setitimer(signal.ITIMER_REAL, time_limit_ms / 1000.0)
+        if hasattr(signal, "setitimer"):
+            signal.signal(signal.SIGALRM, timeout_handler)
+            signal.setitimer(signal.ITIMER_REAL, time_limit_ms / 1000.0)
 
         namespace = {"__name__": "__main__"}
 
@@ -202,17 +203,17 @@ def run_one_test(source, function_name, args, time_limit_ms):
     return result_payload
 
 def main():
-    with open("/workspace/input.json", "r", encoding="utf-8") as file:
+    input_path = os.environ.get("LEARNIO_INPUT_PATH", "/workspace/input.json")
+    student_path = os.environ.get("LEARNIO_STUDENT_PATH", "/workspace/student.py")
+
+    with open(input_path, "r", encoding="utf-8") as file:
         test_args = json.load(file)
 
-    with open("/workspace/student.py", "r", encoding="utf-8") as file:
+    with open(student_path, "r", encoding="utf-8") as file:
         source = file.read()
 
     function_name = os.environ["LEARNIO_FUNCTION_NAME"]
     time_limit_ms = int(os.environ["LEARNIO_TIME_LIMIT_MS"])
-
-    if not hasattr(signal, "setitimer"):
-        raise RuntimeError("Python execution timer is unavailable.")
 
     results = []
 
@@ -396,7 +397,87 @@ async function runPythonBatch(options) {
     finally { activeBatches--; }
 }
 
+let dockerCache = { at: 0, ok: false };
+function dockerAvailable() {
+    if (Date.now() - dockerCache.at < 30000) return dockerCache.ok;
+    let ok = false;
+    try {
+        ok = spawnSync('docker', ['info'], { windowsHide: true, timeout: 2500, stdio: 'ignore' }).status === 0;
+    } catch { ok = false; }
+    dockerCache = { at: Date.now(), ok };
+    return ok;
+}
+
+function pythonCommand() {
+    for (const cmd of ['python', 'python3', 'py']) {
+        try {
+            if (spawnSync(cmd, ['--version'], { windowsHide: true, timeout: 4000, stdio: 'ignore' }).status === 0) return cmd;
+        } catch { /* try next */ }
+    }
+    return null;
+}
+
+function runLocalPython(scriptPath, env, timeoutMs) {
+    return new Promise(resolve => {
+        const cmd = pythonCommand();
+        if (!cmd) { resolve({ failed: true, stdout: '', stderr: 'Python is not installed on the server.' }); return; }
+        let child;
+        try {
+            child = spawn(cmd, ['-I', '-B', scriptPath], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+        } catch (error) { resolve({ failed: true, stdout: '', stderr: error.message }); return; }
+        let stdout = '', stderr = '', timedOut = false, settled = false;
+        const finish = out => { if (settled) return; settled = true; clearTimeout(timer); resolve(out); };
+        const timer = setTimeout(() => { timedOut = true; try { child.kill(); } catch { /* ignore */ } finish({ failed: false, timedOut: true, stdout, stderr }); }, timeoutMs);
+        child.stdout.setEncoding('utf8');
+        child.stderr.setEncoding('utf8');
+        child.stdout.on('data', chunk => { stdout = (stdout + chunk).slice(0, MAX_DOCKER_OUTPUT); });
+        child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(0, MAX_DOCKER_OUTPUT); });
+        child.on('error', error => finish({ failed: true, stdout, stderr: error.message }));
+        child.on('close', code => finish({ failed: false, timedOut, exitCode: code, stdout, stderr }));
+    });
+}
+
+async function executeBatchLocal(config) {
+    if (!pythonCommand()) {
+        throw Object.assign(new Error('Python runner is unavailable: neither Docker nor a local Python interpreter was found.'), { status: 503 });
+    }
+    const startedAt = Date.now();
+    const results = [];
+    for (let index = 0; index < config.testCases.length; index++) {
+        const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'learnio-python-local-'));
+        try {
+            const wrapperPath = path.join(workspace, 'main.py');
+            const studentPath = path.join(workspace, 'student.py');
+            const inputPath = path.join(workspace, 'input.json');
+            fs.writeFileSync(wrapperPath, createPythonWrapper(), 'utf8');
+            fs.writeFileSync(studentPath, config.code, 'utf8');
+            fs.writeFileSync(inputPath, JSON.stringify([config.testCases[index]]), 'utf8');
+            const run = await runLocalPython(wrapperPath, {
+                LEARNIO_INPUT_PATH: inputPath,
+                LEARNIO_STUDENT_PATH: studentPath,
+                LEARNIO_FUNCTION_NAME: config.functionName,
+                LEARNIO_TIME_LIMIT_MS: String(config.timeLimitMs)
+            }, config.timeLimitMs + 2500);
+            if (run.timedOut) {
+                results.push({ success: false, timedOut: true, result: null, stdout: '', stderr: 'Execution time limit exceeded.', executionMs: 0 });
+                for (let rest = index + 1; rest < config.testCases.length; rest++) results.push({ success: false, timedOut: true, result: null, stdout: '', stderr: 'Not executed because an earlier test timed out.', executionMs: 0 });
+                break;
+            }
+            if (run.failed) throw Object.assign(new Error(run.stderr || 'Python execution failed.'), { status: 503 });
+            let item;
+            try { item = parseSandboxResult(run.stdout); } catch { return { success: false, timedOut: false, results: [], executionMs: Date.now() - startedAt, stderr: 'Local Python execution failed.' }; }
+            results.push({ success: item.ok === true, timedOut: item.timed_out === true, result: item.result, stdout: String(item.stdout || '').slice(0, MAX_OUTPUT_LENGTH), stderr: String(item.stderr || '').slice(0, MAX_OUTPUT_LENGTH), executionMs: Date.now() - startedAt });
+        } finally {
+            try { fs.rmSync(workspace, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch { /* ignore */ }
+        }
+    }
+    return { success: true, timedOut: results.some(r => r.timedOut), results, executionMs: Date.now() - startedAt, stderr: '' };
+}
+
 async function executeBatch(config) {
+    // Prefer the Docker sandbox. When Docker is not running (for example on a
+    // personal laptop demo), fall back to the local Python interpreter.
+    if (!dockerAvailable()) return executeBatchLocal(config);
     const startedAt = Date.now();
 
     const results = [];

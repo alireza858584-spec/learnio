@@ -11,7 +11,7 @@ function format(value) {
 let input = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => { input += chunk; });
-process.stdin.on('end', () => {
+process.stdin.on('end', async () => {
     let payload;
     try {
         payload = JSON.parse(input);
@@ -37,7 +37,9 @@ process.stdin.on('end', () => {
             new vm.Script(code, { filename: 'student.js' }).runInContext(context, { timeout: timeLimitMs });
             const call = new vm.Script(`(${functionName})(...${JSON.stringify(args)})`, { filename: 'call.js' });
             const value = call.runInContext(context, { timeout: timeLimitMs });
-            item.result = JSON.parse(JSON.stringify(value === undefined ? null : value));
+            // Async exercises return a Promise; wait for its settled value.
+            const resolved = value && typeof value.then === 'function' ? await value : value;
+            item.result = JSON.parse(JSON.stringify(resolved === undefined ? null : resolved));
             item.ok = true;
         } catch (error) {
             const message = String(error && error.message || error);

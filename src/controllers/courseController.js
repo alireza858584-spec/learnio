@@ -149,11 +149,12 @@ function getCourse(req, res, next) {
                 title,
                 description,
                 language,
+                activity_type,
                 xp_reward
             FROM exercises
             WHERE lesson_id = ?
               AND is_published = 1
-            ORDER BY created_at ASC, id ASC
+            ORDER BY CASE WHEN activity_type IN ('code','project') THEN 0 ELSE 1 END, created_at ASC, id ASC
         `);
 
         const completedLessons = lessons.filter(

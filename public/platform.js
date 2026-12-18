@@ -20,7 +20,7 @@ const platform = (()=>{
     function receivedGiftCard(d,r,featuredControls,onChange){
         const g=d.gifts.find(x=>x.id===r.giftId);if(!g)return null;
         const c=el('div',undefined,'gift-card');
-        const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(giftArt(g));c.append(art);
+        const art=el('div',undefined,'gift-art anim-'+g.animation);if(g.bg)art.style.background=g.bg;art.append(giftArt(g));c.append(art);
         c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));
         info(c,`${currentUser&&r.senderId===currentUser.id?'From you':'From '+r.senderName} · ${r.createdAt}`);
         if(r.message)c.append(el('p',r.message,'gift-message'));
@@ -30,7 +30,7 @@ const platform = (()=>{
     }
     function sendGiftCard(d,g,rootId){
         const c=el('div',undefined,'gift-card');
-        const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(giftArt(g));c.append(art);
+        const art=el('div',undefined,'gift-art anim-'+g.animation);if(g.bg)art.style.background=g.bg;art.append(giftArt(g));c.append(art);
         c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));
         info(c,g.description);c.append(el('div',g.priceXp+' XP','gift-price'));
         const affordable=d.xp>=g.priceXp;

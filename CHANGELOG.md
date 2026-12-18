@@ -1,5 +1,13 @@
 # Changelog
 
+## Hand-drawn gift art for every item, code practice for every lesson (2026-12-18)
+- New `src/services/giftArt.js` draws every one of the 188 gifts as a detailed vector illustration of the real object (sword, mask, ship, food, creature, emblem, ...) with 122 drawing styles and a themed backdrop per franchise. The old emoji-in-a-circle art is gone. Gift cards use a larger 132x99 artwork area. Every gift now returns `bg` as well as `art`.
+- Added `src/database/seedLessonCode.js`: 21 new write-and-run code exercises for all intermediate and advanced lessons that only had multiple-choice quizzes (Python Advanced, JavaScript Intermediate/Advanced, Java Intermediate/Advanced, SQL Intermediate/Advanced). Each exercise has a starter file, public and hidden tests, and XP reward.
+- Lesson exercise list now includes `activity_type` and orders code/project exercises first, so the lesson reader opens the coding practice by default. Tabs show `Practice: ...` for code and `Quiz: ...` for quizzes.
+- JavaScript runner now awaits async function results, so async exercises can be graded.
+- Python runner falls back to the local Python interpreter when Docker is not running (each test case runs in its own process with a time limit and isolated mode). Java still needs a local JDK.
+- Real database backed up to `backups/before-lesson-code-art-*.db` and seeded with the 21 new exercises on server start. `npm test`: 30/30 pass. Browser visual verification was not performed.
+
 ## Profile page, full gift catalog grouped by franchise, gifts in Rewards (2026-12-18)
 - New Profile page (`#profile`, sidebar and top-bar 👤 icon) shows name, role, XP, active title, Tutor upgrade shortcut, owned titles with Equip/Unequip, a Gift showcase (up to 6 featured gifts) and the full gift collection with Show/Hide buttons. API: `GET /api/platform/profile`, `POST /api/platform/gifts/received/:id/feature`. Migration 9 adds `profile_gifts`.
 - Rewards shop now includes a Gifts section with the learner gift collection and an Open gift shop button.
