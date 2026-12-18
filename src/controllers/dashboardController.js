@@ -35,12 +35,20 @@ function getDashboard(req, res, next) {
                         ON lp.lesson_id = l.id
                         AND lp.user_id = ?
                     WHERE l.course_id = c.id
-                ) AS completed_lessons
+                ) AS completed_lessons,
+
+                EXISTS(
+                    SELECT 1
+                    FROM course_enrollments ce
+                    WHERE ce.course_id = c.id
+                        AND ce.user_id = ?
+                ) AS enrolled
 
             FROM courses c
             WHERE c.is_published = 1
             ORDER BY c.created_at DESC, c.title ASC
         `).all(
+            req.user.id,
             req.user.id
         );
 
@@ -49,7 +57,7 @@ function getDashboard(req, res, next) {
             const completedLessons = Number(course.completed_lessons) || 0;
             const progress = getCourseProgress(db,req.user.id,course.id);
             return {id:course.id,title:course.title,language:course.language,difficulty:course.difficulty,
-                totalLessons,completedLessons,...progress};
+                totalLessons,completedLessons,enrolled:Boolean(course.enrolled),...progress};
         });
 
         const exerciseStats = db.prepare(`

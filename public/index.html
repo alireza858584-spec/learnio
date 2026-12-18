@@ -959,14 +959,17 @@ async function loadDashboard() {
 
         coursesContainer.replaceChildren();
 
-        const courses = Array.isArray(data.courses)
+                const courses = (Array.isArray(data.courses)
             ? data.courses
-            : [];
+            : []).filter(function (course) {
+            return course.enrolled && course.status !== 'completed';
+        });
 
         if (courses.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'muted small';
-            empty.textContent = 'No published courses are available yet.';
+            empty.textContent = "You haven't started any lessons yet.";
+
             coursesContainer.appendChild(empty);
         } else {
             courses.forEach(function (course) {

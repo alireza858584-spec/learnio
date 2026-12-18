@@ -7,6 +7,10 @@
 - New intermediate and advanced courses for Python, JavaScript, Java and SQL (7 courses, 21 lessons) with W3Schools-style study guides (objectives, concepts, worked example, expected output, common mistakes, practice) and a graded quiz per lesson. Examples and titles use themes from Game of Thrones, Star Wars, Elden Ring, Harry Potter and The Matrix.
 - Rewards shop adds franchise titles (Warden of the North, Jedi Master, Elden Lord, Hogwarts Prefect) and themes (Winterfell, Tatooine, The Lands Between, Matrix) with previews.
 - New Gifts page: 12 animated collectible gifts from films, series and games (Game of Thrones, Star Wars, Elden Ring, The Lord of the Rings, Harry Potter, Zelda). Learners spend XP to send a gift with an optional message to another learner by email; the gift appears in the recipient collection with a CSS animation. Migration 8 adds `user_gifts`. API: `GET /api/platform/gifts`, `POST /api/platform/gifts/:id/send`.
+- Gifts can be bought for your own collection (`Buy for myself`) as well as sent to another learner.
+- Every gift has its own SVG artwork that matches the item (throne, dragon egg, icy crown, lightsaber, Falcon, Grogu, shattered Elden Ring, golden runes, mimic chest, fiery One Ring, Sorting Hat, ocarina). The two rings now look different.
+- Rewards shop is split into `Themes` and `Profile titles` groups.
+- Dashboard `Continue learning` shows only enrolled courses that are not completed. When there are none, it shows: "You haven't started any lessons yet." The dashboard API adds an `enrolled` flag per course.
 - Real database backed up to `backups/before-gifts-tutor-v8-*.db` and migrated to version 8 (12 courses, 44 lessons, 6 projects, integrity check ok). `npm test`: 30/30 pass. Browser visual verification was not performed.
 
 ## Theme previews, AI Tutor lock and Premium purchase page (2026-12-18)
