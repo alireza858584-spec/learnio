@@ -14,13 +14,15 @@ function getProvider(){
     if(!Number.isSafeInteger(timeout)||timeout<1000||timeout>600000) {
         throw Object.assign(new Error('Invalid Ollama timeout configuration.'),{status:503});
     }
-    return {name:'ollama',model,complete:async messages=>{
+    const maxTokens=Number(process.env.OLLAMA_MAX_TOKENS||400);
+    if(!Number.isSafeInteger(maxTokens)||maxTokens<64||maxTokens>2000)throw Object.assign(new Error('Invalid Ollama output limit configuration.'),{status:503});
+    return {name:'ollama',model,complete:async (messages,options={})=>{
         const signal=AbortSignal.timeout(timeout);
         try {
             const response=await fetch('http://127.0.0.1:11434/api/chat',{
                 method:'POST',headers:{'Content-Type':'application/json'},
                 redirect:'error',signal,
-                body:JSON.stringify({model,messages,stream:false,options:{num_predict:1200}})
+                body:JSON.stringify({model,messages,stream:false,keep_alive:'15m',options:{num_predict:Math.min(maxTokens,options.maxTokens??maxTokens)}})
             });
             if(!response.ok) throw Object.assign(new Error('Ollama request failed.'),{status:response.status});
             const data=await response.json();

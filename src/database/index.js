@@ -326,5 +326,6 @@ const seed = db.transaction(() => {
 
 seed();
 require('./seedCourseExercises').seedCourseExercises(db);
+require('./seedCurriculum').seedCurriculum(db);
 
 module.exports = db;

@@ -128,14 +128,14 @@ test('classroom and submissions panels toggle without creating duplicate nodes',
 
 test('Ollama provider preserves chat messages and maps response and token usage without a key', async(t)=>{
     const {getProvider,classifyProviderError}=require('../src/services/aiProvider');
-    const envKeys=['AI_PROVIDER','OLLAMA_MODEL','OLLAMA_TIMEOUT_MS'];
+    const envKeys=['AI_PROVIDER','OLLAMA_MODEL','OLLAMA_TIMEOUT_MS','OLLAMA_MAX_TOKENS'];
     const original=Object.fromEntries(envKeys.map(k=>[k,process.env[k]]));
     t.after(()=>{for(const k of envKeys){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}});
-    delete process.env.AI_PROVIDER;process.env.OLLAMA_MODEL='qwen2.5:7b';process.env.OLLAMA_TIMEOUT_MS='1000';
+    delete process.env.AI_PROVIDER;delete process.env.OLLAMA_MAX_TOKENS;process.env.OLLAMA_MODEL='qwen2.5:7b';process.env.OLLAMA_TIMEOUT_MS='1000';
     const messages=[{role:'system',content:'Teach programming.'},{role:'user',content:'What is a variable?'},{role:'assistant',content:'A named reference.'},{role:'user',content:'Example?'}];
     const mock=t.mock.method(globalThis,'fetch',async(url,opts)=>{
         assert.equal(url,'http://127.0.0.1:11434/api/chat');assert.equal(opts.redirect,'error');assert.equal(opts.headers.Authorization,undefined);
-        assert.deepEqual(JSON.parse(opts.body),{model:'qwen2.5:7b',messages,stream:false,options:{num_predict:1200}});
+        assert.deepEqual(JSON.parse(opts.body),{model:'qwen2.5:7b',messages,stream:false,keep_alive:'15m',options:{num_predict:400}});
         return new Response(JSON.stringify({done:true,message:{content:'x = 1'},prompt_eval_count:12,eval_count:4}));
     });
     const provider=getProvider();assert.equal(provider.name,'ollama');assert.equal(provider.model,'qwen2.5:7b');
@@ -257,4 +257,53 @@ test('AI Tutor membership UI disables Free and enables active Premium with quota
     membership={plan:'premium',aiEnabled:true,remaining:100};await vm.runInContext('refreshAiMembership()',ctx);
     assert.equal(input.disabled,false);assert.equal(button.disabled,false);assert.equal(checkbox.disabled,false);
     membership.remaining=0;await vm.runInContext('refreshAiMembership()',ctx);assert.equal(button.disabled,true);assert.match(status.textContent,/limit reached/);
+});
+
+test('lesson reader preserves indentation and blank lines inside fenced code and renders text safely',()=>{
+    const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+    const html=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
+    const source=html.slice(html.indexOf('function renderLessonContent('),html.indexOf('function movePracticeLab('));
+    class Node {constructor(tag){this.tag=tag;this.children=[];this.textContent='';}appendChild(child){this.children.push(child);return child;}replaceChildren(){this.children=[];}}
+    const root=new Node('root'),ctx=vm.createContext({document:{createElement:tag=>new Node(tag)},root});
+    vm.runInContext(source,ctx);
+    ctx.content='LEARNING OBJECTIVES\n\n- One\n\n```python\ndef greet(name):\n    # <script>\n\n    return name\n```\n\nEXPECTED OUTPUT\n\n```text\nHELLO\n```\n\nPRACTICE\n\nTry it.';
+    vm.runInContext('renderLessonContent(content,root)',ctx);
+    const blocks=root.children.filter(x=>x.tag==='pre');assert.equal(blocks.length,2);
+    assert.equal(blocks[0].children[0].textContent,'def greet(name):\n    # <script>\n\n    return name');
+    assert.equal(blocks[1].children[0].textContent,'HELLO');
+    assert.ok(root.children.some(x=>x.className==='lesson-practice'));
+});
+
+test('instructor review prompt excludes student identifiers and private grading cases',()=>{
+    const {buildReviewMessages}=require('../src/services/instructorAiReview');
+    const example={title:'Sum',description:'Return a sum.',function_name:'sum_values',language:'python',score:75,status:'failed',source_code:'def sum_values(a,b):\n    return a',email:'private@example.test',student_id:'private-id',hiddenCases:[1,2]};
+    const [system,user]=buildReviewMessages(example),context=JSON.parse(user.content);
+    assert.equal(context.automatedScore,75);assert.equal(context.studentCode,example.source_code);
+    assert.equal(context.email,undefined);assert.equal(context.student_id,undefined);assert.equal(context.hiddenCases,undefined);
+    assert.match(system.content,/not a grade/);assert.match(system.content,/untrusted data/);
+    assert.throws(()=>buildReviewMessages({...example,source_code:'x'.repeat(6001)}),e=>e.status===413);
+});
+
+test('instructor review UI disables Free and copies a draft without automatically sending feedback',async()=>{
+    const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+    class Element {
+        constructor(tag){this.tag=tag;this.children=[];this.style={};this.textContent='';this.value='';this.hidden=false;this.disabled=false;this.isConnected=true;this.attributes={};}
+        append(...children){for(const child of children){if(child.tag==='#fragment')this.append(...child.children);else this.children.push(child);}}
+        replaceChildren(...children){this.children=[];this.append(...children);}
+        setAttribute(name,value){this.attributes[name]=value;}
+        addEventListener(name,fn){if(name==='click')this.click=fn;}
+        focus(){}
+    }
+    const root=new Element('div'),calls=[];let premium=false;
+    const assignment='/classrooms/c1/assignments/a1';
+    const data={'/classrooms':{classrooms:[{id:'c1',title:'Class A',studentCount:1,assignmentCount:1,join_code:'test'}]},'/author/courses':{courses:[]},'/classrooms/c1':{students:[],assignments:[{id:'a1',title:'Assignment A',due_at:'2027-01-01'}]},[assignment+'/submissions']:{submissions:[{id:'s1',name:'Student',student_id:'u1',status:'passed',score:100,source_code:'return 1'}]}};
+    const ctx=vm.createContext({document:{createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('#fragment'),getElementById:()=>root},currentUser:{id:'teacher'},window:{confirm:()=>true},apiRequest:async (url,options)=>{const key=url.replace('/api/platform','');calls.push({key,options});if(key==='/membership')return {aiEnabled:premium,remaining:premium?100:0};if(key.endsWith('/ai-review'))return {advice:'Analysis\nSTUDENT FEEDBACK:\nNice work!',feedbackDraft:'Nice work!',model:'test',remaining:99};if(key.endsWith('/feedback'))return {ok:true};if(!Object.hasOwn(data,key))throw new Error('Unexpected path '+key);return data[key];},notify:()=>{}});
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/platform.js'),'utf8'),ctx);
+    const find=(node,text)=>[...(node.textContent===text?[node]:[]),...node.children.flatMap(c=>find(c,text))];
+    async function open(){await vm.runInContext('platform.view("instructor")',ctx);await find(root,'Manage classroom')[0].click();await find(root,'Review submissions')[0].click();}
+    await open();assert.equal(find(root,'Generate AI review')[0].disabled,true);
+    premium=true;await open();const generate=find(root,'Generate AI review')[0];assert.equal(generate.disabled,false);await generate.click();
+    const use=find(root,'Use as editable feedback')[0];assert.equal(use.hidden,false);await use.click();const feedback=find(root,'Feedback')[0].children[0];assert.equal(feedback.value,'Nice work!');
+    assert.equal(calls.filter(c=>c.key.endsWith('/feedback')).length,0);
+    await find(root,'Send feedback')[0].click();assert.equal(calls.filter(c=>c.key.endsWith('/feedback')).length,1);
 });

@@ -1,11 +1,11 @@
 const {getProvider,classifyProviderError}=require('../services/aiProvider');
-const pendingUsers=new Set();
+const {pendingUsers}=require('../services/aiRequestLock');
 const db = require('../database');
 const {getMembership}=require('../services/membership');
 
 const MAX_QUESTION_LENGTH = 4000;
 const MAX_CODE_LENGTH = 12000;
-const MAX_HISTORY_MESSAGES = 12;
+const MAX_HISTORY_MESSAGES = 6;
 const MAX_HISTORY_MESSAGE_LENGTH = 2500;
 
 function getStudentContext(userId, context) {

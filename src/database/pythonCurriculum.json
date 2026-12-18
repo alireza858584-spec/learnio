@@ -1,0 +1,388 @@
+{
+  "fundamentals": [
+    {
+      "slug": "introduction",
+      "title": "Introduction to Python",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Understand statements, expressions, and comments.\n- Write a function and distinguish returning a value from printing it.\n\nCORE CONCEPTS\n\nPython reads code from top to bottom. A statement performs an action; an expression produces a value. A string is text inside quotes. A comment starts with # and is ignored by Python. The print function displays a value, while return sends a value back to the caller. A def statement names a reusable function; its body must be indented consistently, usually with four spaces. In Learnio, submit the requested function rather than an interactive script. The grader calls the function with its own inputs.\n\nWORKED EXAMPLE\n\n```python\ndef welcome(person):\n    message = \"Welcome, \" + person\n    return message\n\nprint(welcome(\"Ada\"))\n```\n\nEXPECTED OUTPUT\n\n```text\nWelcome, Ada\n```\n\nCOMMON MISTAKES\n\n- Missing a colon after def.\n- Forgetting four spaces before the function body.\n- Printing a result instead of returning it.\n- Using input() when the grader expects a function parameter.\n\nQUICK CHECK\n\nWhat is the difference between print and return? Answer: print displays text; return gives a value back to the caller.\n\nPRACTICE\n\nComplete Greeting Program. Use the supplied name parameter and return the exact punctuation and capitalization in the exercise description. Run public tests and then Submit."
+    },
+    {
+      "slug": "variables",
+      "title": "Variables",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Create and name variables.\n- Recognize str, int, float, bool, and None.\n- Combine strings and numbers safely.\n\nCORE CONCEPTS\n\nA variable is a name bound to an object. Python infers its type from the assigned value. Names are case-sensitive; use descriptive snake_case names and avoid built-in names such as str or list. Integers represent whole numbers; floats represent approximate decimal numbers; bool stores True or False; None represents an absent value. Convert types explicitly with int, float, and str when appropriate. An f-string evaluates expressions within braces and produces text. A variable can be reassigned, but changing types unexpectedly makes code harder to read.\n\nWORKED EXAMPLE\n\n```python\nname = \"Ada\"\npoints = 12\npoints = points + 3\nactive = True\nprint(f\"{name} earned {points} points.\")\nprint(type(active).__name__)\n```\n\nEXPECTED OUTPUT\n\n```text\nAda earned 15 points.\nbool\n```\n\nCOMMON MISTAKES\n\n- Leaving quotes off a string literal.\n- Adding an integer directly to a string.\n- Confusing = assignment with == comparison.\n\nQUICK CHECK\n\nPredict type(3.5).__name__. Answer: float. Why is \"12\" different from 12? The first is a string and the second an integer.\n\nPRACTICE\n\nComplete Personal Profile. Use both parameters rather than hard-coding the example name or age. Check the exact returned sentence."
+    },
+    {
+      "slug": "operators",
+      "title": "Operators",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Perform arithmetic with +, -, *, /, //, %, and **.\n- Understand precedence, comparisons, and Boolean operators.\n\nCORE CONCEPTS\n\nThe / operator performs true division; // performs floor division and % gives the corresponding remainder. The ** operator raises a number to a power. Multiplication and division bind more tightly than addition; parentheses clarify intent. Comparisons such as ==, !=, < and >= produce Boolean values. Use and, or, and not to combine Boolean conditions. Division or modulo by zero raises ZeroDivisionError. A list can hold several results in a specified order.\n\nWORKED EXAMPLE\n\n```python\na = 17\nb = 5\nprint(a + b, a - b, a * b)\nprint(a / b, a // b, a % b)\nprint((2 + 3) * 4)\nprint(a > b and b > 0)\n```\n\nEXPECTED OUTPUT\n\n```text\n22 12 85\n3.4 3 2\n20\nTrue\n```\n\nCOMMON MISTAKES\n\n- Using / when an integer quotient is required.\n- Treating % as a percentage operation.\n- Forgetting parentheses or trying to divide by zero.\n\nQUICK CHECK\n\nPredict 14 % 4 and 14 // 4. Answers: 2 and 3. What is 2 + 3 * 4? Answer: 14.\n\nPRACTICE\n\nComplete Basic Calculations. Return the four arithmetic results in the stated order, as a list, without printing."
+    },
+    {
+      "slug": "conditionals",
+      "title": "Conditionals",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Build decisions with if, elif, and else.\n- Write conditions that cover boundary values.\n\nCORE CONCEPTS\n\nAn if statement evaluates a condition. The first true branch runs; elif adds alternatives; else runs if no earlier condition is true. Every branch requires a colon and an indented body. Equality uses ==, not =. Test boundary cases carefully, such as exactly zero or exactly the threshold. In a function, return can finish execution immediately. An empty string or empty collection is false in a Boolean context, but explicit comparisons are often clearer.\n\nWORKED EXAMPLE\n\n```python\ndef ticket_price(age):\n    if age < 12:\n        return 5\n    elif age >= 65:\n        return 7\n    else:\n        return 10\n\nprint(ticket_price(12))\nprint(ticket_price(65))\n```\n\nEXPECTED OUTPUT\n\n```text\n10\n7\n```\n\nCOMMON MISTAKES\n\n- Overlapping conditions in the wrong order.\n- Missing the equality case at a boundary.\n- Forgetting indentation or using separate if statements when only one branch should run.\n\nQUICK CHECK\n\nFor a condition age >= 18, does age 18 pass? Yes. When does else run? Only if all preceding branches are false.\n\nPRACTICE\n\nComplete Number Checker. Cover positive, negative, and exactly zero inputs. Return the specified lowercase words."
+    },
+    {
+      "slug": "loops",
+      "title": "Loops",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Use for loops, range, while loops, and accumulators.\n- Understand exclusive range endpoints, break, and continue.\n\nCORE CONCEPTS\n\nA for loop iterates over an iterable. range(start, stop, step) includes start but excludes stop. A while loop repeats as long as a condition is true; update the condition to avoid infinite loops. An accumulator stores a running result; append adds an item to a list. break exits the current loop, while continue skips the rest of the current iteration. Do not return from inside a loop unless you intentionally want to end the function early.\n\nWORKED EXAMPLE\n\n```python\ndef multiples_of_three(limit):\n    result = []\n    for number in range(1, limit + 1):\n        if number % 3 == 0:\n            result.append(number)\n    return result\n\nprint(multiples_of_three(10))\n```\n\nEXPECTED OUTPUT\n\n```text\n[3, 6, 9]\n```\n\nCOMMON MISTAKES\n\n- Forgetting that the stop value is excluded.\n- Returning after only one iteration.\n- Using an unchanging while condition.\n\nQUICK CHECK\n\nWhat does list(range(2, 7, 2)) produce? Answer: [2, 4, 6].\n\nPRACTICE\n\nComplete Even Numbers. Build a list in ascending order and include the final value specified in the exercise."
+    }
+  ],
+  "nextSteps": [
+    {
+      "slug": "functions",
+      "title": "Functions and Decomposition",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Define parameters and return values.\n- Decompose a problem into small functions.\n\nCORE CONCEPTS\n\nA function groups reusable logic. Parameters are local names for arguments passed by the caller. Default values make an argument optional; avoid mutable defaults such as [] because the same object is reused across calls. A function without an explicit return returns None. Pure functions avoid changing external state and are easier to test. Prefer small functions with clear inputs and outputs.\n\nWORKED EXAMPLE\n\n```python\ndef discounted_price(price, percent=10):\n    return price * (100 - percent) / 100\n\nprint(discounted_price(50))\nprint(discounted_price(50, 20))\n```\n\nEXPECTED OUTPUT\n\n```text\n45.0\n40.0\n```\n\nCOMMON MISTAKES\n\n- Confusing arguments with parameters.\n- Relying on global variables.\n- Returning None accidentally.\n\nQUICK CHECK\n\nWhat happens if a function reaches its end without return? It returns None.\n\nPRACTICE\n\nComplete Rectangle Area using two parameters. Return the area without printing or modifying external state.",
+      "exercise": {
+        "title": "Rectangle Area",
+        "description": "Return the product of width and height. Both inputs are non-negative integers.",
+        "functionName": "rectangle_area",
+        "starterCode": "def rectangle_area(width, height):\n    # Write your solution here\n    pass",
+        "cases": [
+          {
+            "args": [
+              3,
+              4
+            ],
+            "expected": 12,
+            "hidden": false
+          },
+          {
+            "args": [
+              0,
+              5
+            ],
+            "expected": 0,
+            "hidden": false
+          },
+          {
+            "args": [
+              12,
+              7
+            ],
+            "expected": 84,
+            "hidden": true
+          },
+          {
+            "args": [
+              1,
+              1
+            ],
+            "expected": 1,
+            "hidden": true
+          }
+        ]
+      }
+    },
+    {
+      "slug": "strings",
+      "title": "Strings and Text Processing",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Index, slice, normalize, and split text.\n- Understand string immutability.\n\nCORE CONCEPTS\n\nStrings are sequences of Unicode characters. Indexing starts at zero; negative indexes count from the end. Slices use an exclusive stop. Strings cannot be changed in place; methods return new strings. strip removes surrounding whitespace, lower changes case, split separates words, and join combines them. The in operator checks membership. Handle empty text and avoid indexing an empty string.\n\nWORKED EXAMPLE\n\n```python\ntext = \"  Hello Python  \"\nwords = text.strip().lower().split()\nprint(words)\nprint(\"-\".join(words))\nprint(words[0][::-1])\n```\n\nEXPECTED OUTPUT\n\n```text\n['hello', 'python']\nhello-python\nolleh\n```\n\nCOMMON MISTAKES\n\n- Ignoring the returned string from strip or lower.\n- Indexing past the end.\n- Splitting on a single space when multiple whitespace characters are possible.\n\nQUICK CHECK\n\nWhy does text.lower() not modify text itself? Strings are immutable.\n\nPRACTICE\n\nComplete Normalize Text: trim surrounding whitespace, lower-case text, and join words using one space.",
+      "exercise": {
+        "title": "Normalize Text",
+        "description": "Return text in lowercase, with leading/trailing whitespace removed and all whitespace runs replaced by one space.",
+        "functionName": "normalize_text",
+        "starterCode": "def normalize_text(text):\n    # Write your solution here\n    pass",
+        "cases": [
+          {
+            "args": [
+              "  HELLO   World "
+            ],
+            "expected": "hello world",
+            "hidden": false
+          },
+          {
+            "args": [
+              ""
+            ],
+            "expected": "",
+            "hidden": false
+          },
+          {
+            "args": [
+              "One\tTWO\nthree"
+            ],
+            "expected": "one two three",
+            "hidden": true
+          },
+          {
+            "args": [
+              "  Ada "
+            ],
+            "expected": "ada",
+            "hidden": true
+          }
+        ]
+      }
+    },
+    {
+      "slug": "collections",
+      "title": "Lists and Tuples",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Read, update, and iterate collections.\n- Filter values and avoid unwanted mutation.\n\nCORE CONCEPTS\n\nA list is a mutable ordered collection; a tuple is an immutable ordered collection. Indexing and slicing work as with strings. append adds one item, extend adds several, and pop removes an item. len reports size. sorted returns a new sorted list, while list.sort changes the original. A list comprehension expresses mapping or filtering compactly; use a normal loop when it improves readability. Copy a list when you must avoid changing the input.\n\nWORKED EXAMPLE\n\n```python\nnumbers = [5, -1, 8, 0, 3]\npositive = [n for n in numbers if n > 0]\nprint(positive)\nprint(sorted(positive))\nprint(numbers)\n```\n\nEXPECTED OUTPUT\n\n```text\n[5, 8, 3]\n[3, 5, 8]\n[5, -1, 8, 0, 3]\n```\n\nCOMMON MISTAKES\n\n- Assigning the return value of append or sort (both return None).\n- Changing a list while iterating over it.\n- Assuming b = a makes a copy.\n\nQUICK CHECK\n\nWhat is the difference between sorted(a) and a.sort()? The former returns a new list; the latter mutates a.\n\nPRACTICE\n\nComplete Filter Positive Numbers. Preserve the order of the input and keep duplicates.",
+      "exercise": {
+        "title": "Filter Positive Numbers",
+        "description": "Return a new list containing only values strictly greater than zero, in original order. Preserve duplicates.",
+        "functionName": "positive_numbers",
+        "starterCode": "def positive_numbers(numbers):\n    # Write your solution here\n    pass",
+        "cases": [
+          {
+            "args": [
+              [
+                1,
+                0,
+                -2,
+                3
+              ]
+            ],
+            "expected": [
+              1,
+              3
+            ],
+            "hidden": false
+          },
+          {
+            "args": [
+              []
+            ],
+            "expected": [],
+            "hidden": false
+          },
+          {
+            "args": [
+              [
+                -3,
+                -1
+              ]
+            ],
+            "expected": [],
+            "hidden": true
+          },
+          {
+            "args": [
+              [
+                2,
+                2,
+                0,
+                9
+              ]
+            ],
+            "expected": [
+              2,
+              2,
+              9
+            ],
+            "hidden": true
+          }
+        ]
+      }
+    },
+    {
+      "slug": "dictionaries",
+      "title": "Dictionaries and Sets",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Store key-value mappings and count items.\n- Use sets for membership and uniqueness.\n\nCORE CONCEPTS\n\nA dictionary maps unique hashable keys to values. Use get(key, default) when a key may be absent, and items to iterate over pairs. A set contains unique hashable values and supports union, intersection, and difference. Set order is not a suitable output contract; sort values when a deterministic list is required. Use a dictionary to count occurrences. Empty dictionaries use {}, while an empty set uses set().\n\nWORKED EXAMPLE\n\n```python\nwords = [\"red\", \"blue\", \"red\"]\ncounts = {}\nfor word in words:\n    counts[word] = counts.get(word, 0) + 1\nprint(counts)\nprint(sorted(set(words)))\n```\n\nEXPECTED OUTPUT\n\n```text\n{'red': 2, 'blue': 1}\n['blue', 'red']\n```\n\nCOMMON MISTAKES\n\n- Accessing missing keys with brackets without handling KeyError.\n- Treating a set as an indexed list.\n- Using a mutable list as a dictionary key.\n\nQUICK CHECK\n\nWhat does counts.get(\"missing\", 0) return for an absent key? 0.\n\nPRACTICE\n\nComplete Count Words. Count every string exactly as provided; do not lower-case or split the individual values.",
+      "exercise": {
+        "title": "Count Words",
+        "description": "Return a dictionary mapping each supplied string to its frequency. Treat strings as case-sensitive.",
+        "functionName": "count_words",
+        "starterCode": "def count_words(words):\n    # Write your solution here\n    pass",
+        "cases": [
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "a"
+              ]
+            ],
+            "expected": {
+              "a": 2,
+              "b": 1
+            },
+            "hidden": false
+          },
+          {
+            "args": [
+              []
+            ],
+            "expected": {},
+            "hidden": false
+          },
+          {
+            "args": [
+              [
+                "A",
+                "a",
+                "A"
+              ]
+            ],
+            "expected": {
+              "A": 2,
+              "a": 1
+            },
+            "hidden": true
+          },
+          {
+            "args": [
+              [
+                "x",
+                "x",
+                "x"
+              ]
+            ],
+            "expected": {
+              "x": 3
+            },
+            "hidden": true
+          }
+        ]
+      }
+    },
+    {
+      "slug": "errors",
+      "title": "Errors, Exceptions and Testing",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Distinguish syntax errors, runtime exceptions, and wrong results.\n- Handle expected exceptions and design boundary tests.\n\nCORE CONCEPTS\n\nSyntax errors prevent Python from compiling the program. Runtime exceptions occur during execution. A logic error runs but produces the wrong answer. Read the last line of a traceback and identify the relevant line in your source. Catch specific exceptions using try and except; avoid broad exception handlers that hide bugs. Test normal, boundary, and invalid inputs. Use assertions during local development; automated grading still depends on the function return value.\n\nWORKED EXAMPLE\n\n```python\ndef parse_age(text):\n    try:\n        return int(text)\n    except ValueError:\n        return None\n\nprint(parse_age(\"21\"))\nprint(parse_age(\"unknown\"))\nassert parse_age(\"0\") == 0\n```\n\nEXPECTED OUTPUT\n\n```text\n21\nNone\n```\n\nCOMMON MISTAKES\n\n- Catching every exception and ignoring it.\n- Confusing invalid data with a valid zero.\n- Testing only the example given in the question.\n\nQUICK CHECK\n\nWhich exception does int(\"abc\") raise? ValueError. Why test empty input? It can expose assumptions missed by normal examples.\n\nPRACTICE\n\nComplete Safe Integer. Return an integer for valid integer strings; return None if int raises ValueError.",
+      "exercise": {
+        "title": "Safe Integer",
+        "description": "Convert the input string using int(). If conversion raises ValueError, return None.",
+        "functionName": "safe_int",
+        "starterCode": "def safe_int(text):\n    # Write your solution here\n    pass",
+        "cases": [
+          {
+            "args": [
+              "42"
+            ],
+            "expected": 42,
+            "hidden": false
+          },
+          {
+            "args": [
+              "abc"
+            ],
+            "expected": null,
+            "hidden": false
+          },
+          {
+            "args": [
+              "  -7 "
+            ],
+            "expected": -7,
+            "hidden": true
+          },
+          {
+            "args": [
+              "3.5"
+            ],
+            "expected": null,
+            "hidden": true
+          }
+        ]
+      }
+    },
+    {
+      "slug": "data",
+      "title": "Modules and Structured Data",
+      "content": "LEARNIO STUDY GUIDE\n\nLEARNING OBJECTIVES\n\n- Import standard-library modules.\n- Read and validate structured JSON text.\n- Distinguish local file I/O from sandbox-safe functions.\n\nCORE CONCEPTS\n\nModules provide reusable functionality. Import only what you need, for example import json or from math import sqrt. JSON represents objects, arrays, strings, numbers, booleans and null; json.loads converts JSON text to Python objects, and json.dumps converts supported objects to JSON text. Python dictionaries are often used for records. In ordinary local Python, with open(path, encoding=\"utf-8\") as file opens a file and automatically closes it; Learnio exercises use supplied strings or collections and do not require external files or network access. Validate assumptions about data before using it.\n\nWORKED EXAMPLE\n\n```python\nimport json\n\ntext = '{\"name\": \"Ada\", \"scores\": [10, 20]}'\nrecord = json.loads(text)\nprint(record[\"name\"])\nprint(sum(record[\"scores\"]))\n```\n\nEXPECTED OUTPUT\n\n```text\nAda\n30\n```\n\nCOMMON MISTAKES\n\n- Confusing json.loads (text to object) with json.dumps (object to text).\n- Assuming every JSON string contains the expected fields.\n- Requiring network access or external files inside a grading exercise.\n\nQUICK CHECK\n\nWhat Python value represents JSON null? None. What does sum([]) return? 0.\n\nPRACTICE\n\nComplete Total Scores. Parse the JSON object and sum its scores list. The exercise guarantees valid JSON and integer scores.",
+      "exercise": {
+        "title": "Total Scores",
+        "description": "Given valid JSON text containing a scores list of integers, return the sum of its scores.",
+        "functionName": "total_scores",
+        "starterCode": "def total_scores(text):\n    # Write your solution here\n    pass",
+        "cases": [
+          {
+            "args": [
+              "{\"scores\":[1,2,3]}"
+            ],
+            "expected": 6,
+            "hidden": false
+          },
+          {
+            "args": [
+              "{\"scores\":[]}"
+            ],
+            "expected": 0,
+            "hidden": false
+          },
+          {
+            "args": [
+              "{\"scores\":[-2,5]}"
+            ],
+            "expected": 3,
+            "hidden": true
+          },
+          {
+            "args": [
+              "{\"scores\":[0,0]}"
+            ],
+            "expected": 0,
+            "hidden": true
+          }
+        ]
+      }
+    }
+  ],
+  "project": {
+    "title": "Score Report",
+    "description": "Given a list of integer scores, return a dictionary with count, total, highest (None if empty), and passed (number of scores at least 60). Preserve the input list.",
+    "functionName": "score_report",
+    "starterCode": "def score_report(scores):\n    # Build the report dictionary\n    pass",
+    "cases": [
+      {
+        "args": [
+          [
+            40,
+            60,
+            90
+          ]
+        ],
+        "expected": {
+          "count": 3,
+          "total": 190,
+          "highest": 90,
+          "passed": 2
+        },
+        "hidden": false
+      },
+      {
+        "args": [
+          []
+        ],
+        "expected": {
+          "count": 0,
+          "total": 0,
+          "highest": null,
+          "passed": 0
+        },
+        "hidden": false
+      },
+      {
+        "args": [
+          [
+            60,
+            60,
+            59
+          ]
+        ],
+        "expected": {
+          "count": 3,
+          "total": 179,
+          "highest": 60,
+          "passed": 2
+        },
+        "hidden": true
+      },
+      {
+        "args": [
+          [
+            0,
+            100
+          ]
+        ],
+        "expected": {
+          "count": 2,
+          "total": 100,
+          "highest": 100,
+          "passed": 1
+        },
+        "hidden": true
+      }
+    ]
+  }
+}

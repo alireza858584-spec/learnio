@@ -30,3 +30,7 @@ API tests exercise standalone vs lesson-linked progress, lesson completion exclu
 
 ### Premium-only AI and built-in progress regression
 Verify a fresh database contains five built-in course exercises and a standalone Calculate the Sum. Submit a course exercise (not Run); Dashboard and course detail must show 20%, and standalone submission must not change the percentage. Free and expired accounts must get HTTP 403 before inference; Premium quota exhaustion returns 429. Legacy free limit variables are ignored.
+
+## UX, curriculum and instructor review release candidate
+
+Run `npm test` (29 tests expected). The API test starts a real Express server and SQLite database with `tests/mock-ollama.js` explicitly preloaded; it never sends requests to a real model. Additional DOM-fixture checks cover fenced lesson content, Premium-only review controls and explicit feedback submission. See `FINALIZATION.md` for the acceptance checklist and the limits of build-environment testing. Real browser and Docker-backed checks must be completed on the target machine; browser navigation was blocked in the build environment. Run real Ollama separately from the mocked automated test.

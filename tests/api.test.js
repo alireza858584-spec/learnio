@@ -5,7 +5,7 @@ const net=require('node:net');
 async function freePort(){const s=net.createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 test('real API, migrations, account permissions, grading questions, classrooms, notifications and backup',async t=>{
     const port=await freePort(),base=`http://127.0.0.1:${port}`;
-    const child=spawn(process.execPath,['server.js'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,NODE_ENV:'test',JWT_SECRET:'test-only-secret-aaaaaaaaaaaaaaaaaaa',DATABASE_PATH:file,PORT:String(port),HOST:'127.0.0.1',OLLAMA_TIMEOUT_MS:'0',AI_FREE_DAILY_LIMIT:'20',AI_PREMIUM_DAILY_LIMIT:'100',APP_ORIGIN:base,ACCOUNT_MAIL_WEBHOOK:'',ACCOUNT_MAIL_KEY:''},stdio:['ignore','pipe','pipe']});
+    const child=spawn(process.execPath,['--require','./tests/mock-ollama.js','server.js'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,NODE_ENV:'test',JWT_SECRET:'test-only-secret-aaaaaaaaaaaaaaaaaaa',DATABASE_PATH:file,PORT:String(port),HOST:'127.0.0.1',OLLAMA_TIMEOUT_MS:'180000',OLLAMA_MAX_TOKENS:'400',AI_FREE_DAILY_LIMIT:'20',AI_PREMIUM_DAILY_LIMIT:'100',APP_ORIGIN:base,ACCOUNT_MAIL_WEBHOOK:'',ACCOUNT_MAIL_KEY:''},stdio:['ignore','pipe','pipe']});
     let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
     t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
     for(let i=0;i<100;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===99)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
@@ -20,6 +20,20 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const builtIn=(await call('/api/courses/course-python-fundamentals',{cookie:student.cookie})).data.course;
     assert.equal(builtIn.totalExercises,5);assert.equal(builtIn.lessons.filter(l=>l.exercises.length).length,5);assert.equal(builtIn.progressPercent,0);
     assert.equal(require('../src/database/seedCourseExercises').seedCourseExercises(db),0);
+    assert.ok(builtIn.lessons.every(l=>l.content.includes('LEARNING OBJECTIVES')&&l.content.includes('WORKED EXAMPLE')));
+    const nextCourse=(await call('/api/courses/course-learnio-python-next-steps',{cookie:student.cookie})).data.course;
+    assert.equal(nextCourse.totalExercises,6);assert.equal(nextCourse.lessons.length,6);assert.equal(nextCourse.progressPercent,0);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM exercises WHERE course_id=? AND activity_type='project'").get(nextCourse.id).n,1);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM exercise_test_cases t JOIN exercises e ON e.id=t.exercise_id WHERE e.course_id=?").get(nextCourse.id).n,28);
+    assert.deepEqual(require('../src/database/seedCurriculum').seedCurriculum(db),{updated:0,added:0});
+    const originalLesson=builtIn.lessons[0];
+    db.prepare('UPDATE lessons SET content=? WHERE id=?').run('Legacy instructor notes.',originalLesson.id);
+    assert.deepEqual(require('../src/database/seedCurriculum').seedCurriculum(db),{updated:1,added:0});
+    const merged=db.prepare('SELECT content FROM lessons WHERE id=?').get(originalLesson.id).content;
+    assert.ok(merged.startsWith('Legacy instructor notes.\n\nLEARNIO STUDY GUIDE'));
+    assert.deepEqual(require('../src/database/seedCurriculum').seedCurriculum(db),{updated:0,added:0});
+
+
     const c=await call('/api/platform/author/courses',{cookie:teacher.cookie,method:'POST',body:{title:'Test course',slug:'test-course',description:'Practice questions',difficulty:'beginner'}});assert.equal(c.status,201,JSON.stringify(c.data));const cid=c.data.id;
     assert.equal((await call('/api/platform/author/courses/'+cid,{cookie:other.cookie,method:'PATCH',body:{title:'No',description:'No',isPublished:true}})).status,404);
     const project={title:'Calculator',description:'Add numbers',type:'project',functionName:'calculate',starterCode:'def calculate(a,b):\n    pass',xpReward:50,cases:[{args:[1,2],expected:3,hidden:false},{args:[3,4],expected:7,hidden:true}]};
@@ -82,6 +96,35 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call('/api/platform/classrooms/'+classId+'/assignments',{cookie:teacher.cookie,method:'POST',body:{title:' SUM ',exerciseId:'exercise-add-numbers',dueAt:new Date(Date.now()+7200000).toISOString()}})).status,409);
     assert.equal((await call('/api/platform/assignments',{cookie:student.cookie})).data.assignments.length,1);
     assert.equal((await call('/api/platform/classrooms/'+classId+'/assignments/'+assignment.data.id+'/submissions',{cookie:other.cookie})).status,404);
+    // Fixture is a recorded submission; deterministic grading remains unchanged by the AI advisory endpoint.
+    const submissionId='test-review-submission';
+    db.prepare("INSERT INTO assignment_submissions(id,assignment_id,student_id,source_code,status,score) VALUES (?,?,?,?,?,?)").run(submissionId,assignment.data.id,student.id,'def add_numbers(a,b):\n    return a+b','passed',100);
+    const reviewPath=`/api/platform/classrooms/${classId}/assignments/${assignment.data.id}/submissions/${submissionId}/ai-review`;
+    assert.equal((await call(reviewPath,{cookie:student.cookie,method:'POST'})).status,403);
+    assert.equal((await call(reviewPath,{cookie:other.cookie,method:'POST'})).status,404);
+    assert.equal((await call(reviewPath,{cookie:teacher.cookie,method:'POST'})).status,403);
+    assert.equal((await call('/api/platform/admin/users/'+teacher.id+'/membership',{cookie:admin.cookie,method:'PUT',body:{plan:'premium',days:30}})).status,200);
+    const result=await call(reviewPath,{cookie:teacher.cookie,method:'POST'});
+    assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.advisoryOnly,true);assert.equal(result.data.automatedScore,100);assert.equal(result.data.remaining,99);assert.match(result.data.advice,/edge cases/);assert.equal(result.data.feedbackDraft,'Good start; test negative inputs.');
+    assert.equal(db.prepare('SELECT score FROM assignment_submissions WHERE id=?').get(submissionId).score,100);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM assignment_reviews WHERE assignment_id=?').get(assignment.data.id).n,0);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM ai_usage WHERE user_id=?').get(teacher.id).n,1);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_events WHERE action='assignment.ai_review' AND target_id=?").get(submissionId).n,1);
+    assert.equal((await call(reviewPath.replace(submissionId,'unknown'),{cookie:teacher.cookie,method:'POST'})).status,404);
+    db.prepare("UPDATE assignment_submissions SET infrastructure_error=1 WHERE id=?").run(submissionId);
+    assert.equal((await call(reviewPath,{cookie:teacher.cookie,method:'POST'})).status,409);
+    db.prepare("UPDATE assignment_submissions SET infrastructure_error=0,source_code=? WHERE id=?").run('x'.repeat(6001),submissionId);
+    assert.equal((await call(reviewPath,{cookie:teacher.cookie,method:'POST'})).status,413);
+    for(let i=0;i<99;i++)usageInsert.run(teacher.id);
+    assert.equal((await call(reviewPath,{cookie:teacher.cookie,method:'POST'})).status,429);
+    db.prepare("DELETE FROM ai_usage WHERE user_id=? AND model='test'").run(teacher.id);
+
+    db.prepare("UPDATE assignment_submissions SET source_code='SIMULATE_PROVIDER_FAILURE' WHERE id=?").run(submissionId);
+    assert.equal((await call(reviewPath,{cookie:teacher.cookie,method:'POST'})).status,502);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM ai_usage WHERE user_id=?').get(teacher.id).n,1);
+    db.prepare("UPDATE entitlements SET expires_at=0 WHERE user_id=? AND feature='advanced_ai'").run(teacher.id);
+    assert.equal((await call(reviewPath,{cookie:teacher.cookie,method:'POST'})).status,403);
+
     assert.equal((await call('/api/platform/classrooms/'+classId+'/assignments/'+assignment.data.id+'/feedback',{cookie:teacher.cookie,method:'PUT',body:{studentId:student.id,feedback:'Keep practicing.'}})).status,200);
     const notifications=await call('/api/platform/notifications',{cookie:student.cookie});assert.equal(notifications.data.notifications.length,2);
     assert.equal((await call('/api/platform/notifications/'+notifications.data.notifications[0].id+'/read',{cookie:other.cookie,method:'POST'})).status,404);
@@ -89,7 +132,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call('/api/platform/entitlements',{cookie:student.cookie})).data.features.length,1);
     const token='a'.repeat(64);db.prepare('INSERT INTO account_tokens(hash,user_id,purpose,expires_at) VALUES (?,?,?,?)').run(createHash('sha256').update(token).digest('hex'),student.id,'verify',Date.now()+60000);
     assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,200);assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,400);
-    const unavailable=await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'hello'}});assert.equal(unavailable.status,503);assert.equal(unavailable.data.code,'AI_CONFIG_INVALID');
+    const unavailable=await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'hello'}});assert.equal(unavailable.status,502);assert.equal(unavailable.data.code,'AI_PROVIDER_FAILURE');
     assert.equal((await call('/api/auth/logout',{cookie:student.cookie,method:'POST'})).status,200);assert.equal((await call('/api/auth/me',{cookie:student.cookie})).status,401);
     assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,4);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
 });

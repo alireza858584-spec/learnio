@@ -1,0 +1,41 @@
+/* Lightweight CSS transitions; no external animation runtime. */
+:root { --motion-fast:160ms; --motion-page:260ms; --motion-ease:cubic-bezier(.2,.7,.25,1); }
+@keyframes learnio-enter { from {opacity:0;transform:translateY(7px)} to {opacity:1;transform:translateY(0)} }
+@keyframes learnio-progress { from {transform:scaleX(0)} to {transform:scaleX(1)} }
+.page.active,.auth-card,.toast:not([hidden]) { animation:learnio-enter var(--motion-page) var(--motion-ease) both; }
+.progress span { transform-origin:left; animation:learnio-progress 420ms var(--motion-ease) both; transition:width 320ms var(--motion-ease); }
+.btn,.nav button,.course,.lesson-open,.auth-tab { transition:background-color var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast),box-shadow var(--motion-fast),transform var(--motion-fast); }
+.btn { min-height:40px; }
+.btn:not(:disabled):active { transform:translateY(1px); }
+button:disabled { opacity:.58;cursor:not-allowed; }
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible { outline:2px solid var(--cyan);outline-offset:3px; }
+@media (hover:hover) { .course:hover {transform:translateY(-3px);border-color:#7369c1;box-shadow:0 12px 30px #0003} .btn:not(:disabled):hover { filter:brightness(1.13) } }
+.lesson-reader-card { background:var(--panel); }
+.lesson-reader-content h2 { color:#b9b0ff;letter-spacing:.025em; }
+.lesson-reader-content pre { border:1px solid var(--line);tab-size:4; }
+.lesson-reader-content .lesson-practice { border-color:var(--purple); }
+.code { tab-size:4; }
+#instructorContent .card,#adminContent .card,#settingsContent .card,#assignmentsContent .card,#projectsContent .card,#achievementsContent .card,#notificationsContent .card { margin-bottom:12px;min-width:0; }
+#instructorContent .card .card { background:#10182b; }
+#instructorContent pre { overflow:auto;max-height:300px;padding:12px;background:#080e1b;border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere; }
+#instructorContent textarea,#instructorContent input,#instructorContent select,#adminContent input,#adminContent select,#settingsContent input,#assignmentsContent textarea,#assignmentsContent input { background:#0b1222;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--text);font:inherit; }
+#instructorContent textarea,#assignmentsContent textarea { min-height:100px;resize:vertical; }
+.ai-review-panel { margin:12px 0;padding:14px;background:#1a2440;border:1px solid #47497f;border-radius:12px; }
+.ai-review-output { white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;color:var(--text); }
+@media(max-width:650px){
+ .app {flex-direction:column;}
+ .sidebar {position:sticky;inset:auto;top:0;width:100%;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);z-index:4;}
+ .sidebar .logo {font-size:21px;padding:4px 8px;}
+ .sidebar .logo span {font-size:inherit;}
+ .nav {display:flex;overflow-x:auto;gap:4px;scrollbar-width:thin;padding-bottom:4px;}
+ .nav button {width:auto;flex:none;font-size:12px;padding:10px;white-space:nowrap;}
+ .main {margin:0;width:100%;padding:16px 12px;min-width:0;}
+ .topbar {flex-wrap:wrap;gap:10px;margin-bottom:18px;}
+ .grid,.exercise {min-width:0;}
+ .card {min-width:0;padding:14px;}
+ .course {padding:0;}
+ .hero {padding:18px;}
+ .row {flex-wrap:wrap;}
+ .chat-input {flex-wrap:wrap;}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important;}}

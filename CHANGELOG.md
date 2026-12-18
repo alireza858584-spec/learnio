@@ -35,3 +35,10 @@
 ### Course progress and Premium-only AI follow-up
 - Restore five missing built-in lesson exercises on fresh/older incomplete databases without replacing existing rows.
 - Refresh dashboard after submission ends. Free accounts cannot generate AI replies; Premium entitlement checked on the server and shown in the UI.
+
+## UX, curriculum and instructor review release candidate
+
+- Add accessible motion, readable mobile navigation, fenced-code rendering and Python indentation aid.
+- Expand the five Fundamentals study guides without changing course progress; seed a separate six-lesson Next Steps course and one project without duplicating existing content.
+- Add Premium-only instructor review of saved classroom submissions using local Ollama, ownership checks, shared quotas, advisory feedback drafts, explicit human approval, and audit events. The grader remains independent.
+- Reduce default Ollama output budget to 400 tokens; retain six previous messages and keep the model loaded for 15 minutes. No provider or dependency changes.

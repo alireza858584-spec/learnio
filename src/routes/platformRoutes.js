@@ -7,6 +7,7 @@ const {getMembership}=require('../services/membership');
 const {authenticate} = require('../middleware/auth');
 const {gradeSubmission} = require('../services/gradingService');
 const {rateLimit} = require('express-rate-limit');
+const {reviewSubmission}=require('../services/instructorAiReview');
 const router = express.Router();
 router.use(authenticate);
 const role = (...roles) => (req,res,next) => roles.includes(req.user.role) ? next() : res.status(403).json({error:'Permission denied.'});
@@ -60,7 +61,11 @@ router.post('/assignments/:id/submit',student,rateLimit({windowMs:60000,limit:5,
 router.get('/classrooms/:id/assignments/:assignmentId/submissions',teacher,(req,res)=>{
     const c=classroom(req);if(!c)return notFound(res);
     if(!db.prepare('SELECT 1 FROM assignments WHERE id=? AND classroom_id=?').get(req.params.assignmentId,c.id))return notFound(res);
-    res.json({submissions:db.prepare(`SELECT s.id,s.student_id,u.name,s.status,s.score,s.source_code,s.created_at FROM assignment_submissions s JOIN users u ON u.id=s.student_id WHERE assignment_id=? ORDER BY s.created_at DESC LIMIT 100`).all(req.params.assignmentId)});
+    res.json({submissions:db.prepare(`SELECT s.id,s.student_id,u.name,s.status,s.score,s.source_code,s.created_at,s.infrastructure_error FROM assignment_submissions s JOIN users u ON u.id=s.student_id WHERE assignment_id=? ORDER BY s.created_at DESC LIMIT 100`).all(req.params.assignmentId)});
+});
+router.post('/classrooms/:id/assignments/:assignmentId/submissions/:submissionId/ai-review',teacher,rateLimit({windowMs:600000,limit:10,keyGenerator:req=>req.user.id}),async(req,res,next)=>{
+    try{res.json(await reviewSubmission(db,req.user,{classId:req.params.id,assignmentId:req.params.assignmentId,submissionId:req.params.submissionId,sessionId:req.sessionId}));}
+    catch(e){if(e.code&&[403,404,409,413,429,502,503,504].includes(e.status))return res.status(e.status).json({error:e.message,code:e.code});next(e);}
 });
 router.put('/classrooms/:id/assignments/:assignmentId/feedback',teacher,(req,res)=>{
     const c=classroom(req);if(!c)return notFound(res);const p=parse(z.object({studentId:id,feedback:text(4000)}),req,res);if(!p)return;

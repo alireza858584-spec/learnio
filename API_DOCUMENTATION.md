@@ -844,3 +844,9 @@ Course list, detail, completion response and dashboard expose `totalExercises`, 
 
 ### Premium-only AI and seed repair
 Free accounts have zero AI replies, even if a legacy AI_FREE_DAILY_LIMIT is configured. POST /api/ai/chat returns 403 with AI_PREMIUM_REQUIRED before calling Ollama; active Premium is limited by AI_PREMIUM_DAILY_LIMIT (default 100). Existing personal chat history remains readable. Membership includes aiEnabled. Built-in Python lesson exercises are restored idempotently on startup when missing and when their known lesson exists; existing activities are never overwritten.
+
+### Instructor AI review (Premium)
+
+`POST /api/platform/classrooms/:id/assignments/:assignmentId/submissions/:submissionId/ai-review`
+
+Authentication: active instructor or admin who owns the classroom, with an active Premium entitlement. No request body is required; the server loads the saved submission and exercise. A successful response contains `advice`, `feedbackDraft` (possibly empty), `model`, `automatedScore`, `automatedStatus`, `advisoryOnly: true`, and `remaining`. It does not update the grade or save assignment feedback. Use the existing feedback PUT endpoint for an instructor-approved message. The AI response and feedback draft are not grades. Errors include 403 (role or membership), 404 (submission outside the owned classroom), 409 (grading not ready), 413 (review context too long), 429 (quota, rate limit or busy), and provider-related 502/503/504. The same daily Premium quota covers Tutor and review.
