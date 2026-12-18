@@ -68,6 +68,13 @@ const migrations = [
     {version:7,up(db){db.exec(`
         CREATE TABLE subscription_requests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')), price_toman INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, resolved_at TEXT, resolved_by TEXT REFERENCES users(id) ON DELETE SET NULL);
         CREATE INDEX subscription_requests_user ON subscription_requests(user_id, created_at);
+    `);}},
+    {version:8,up(db){db.exec(`
+        CREATE TABLE tutor_requests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')), price_toman INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, resolved_at TEXT, resolved_by TEXT REFERENCES users(id) ON DELETE SET NULL);
+        CREATE INDEX tutor_requests_user ON tutor_requests(user_id, created_at);
+        CREATE TABLE user_gifts (id TEXT PRIMARY KEY, gift_id TEXT NOT NULL, sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, message TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE INDEX user_gifts_recipient ON user_gifts(recipient_id, created_at);
+        CREATE TABLE project_unlocks (exercise_id TEXT PRIMARY KEY REFERENCES exercises(id) ON DELETE CASCADE, lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE);
     `);}}
 ];
 function migrate(db) {

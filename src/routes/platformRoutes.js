@@ -10,6 +10,8 @@ const {rateLimit} = require('express-rate-limit');
 const {reviewSubmission}=require('../services/instructorAiReview');
 const {listRewards,redeemReward,equipReward}=require('../services/rewards');
 const {getSubscriptionState,requestSubscription,listSubscriptionRequests,resolveSubscriptionRequest}=require('../services/subscription');
+const {getTutorState,requestTutorUpgrade,listTutorRequests,resolveTutorRequest}=require('../services/tutorUpgrade');
+const {giftState,sendGift}=require('../services/gifts');
 const router = express.Router();
 router.use(authenticate);
 const role = (...roles) => (req,res,next) => roles.includes(req.user.role) ? next() : res.status(403).json({error:'Permission denied.'});
@@ -30,7 +32,7 @@ router.post('/rewards/:id/redeem',student,rateLimit({windowMs:60000,limit:20,key
 router.post('/rewards/:id/equip',student,(req,res,next)=>{
     try{res.json(equipReward(db,req.user.id,req.params.id));}catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message});next(error);}
 });
-router.get('/projects',student,(req,res)=>res.json({projects:db.prepare(`SELECT e.id,e.title,e.description,e.xp_reward,p.completed_at FROM exercises e JOIN courses c ON c.id=e.course_id LEFT JOIN user_exercise_progress p ON p.exercise_id=e.id AND p.user_id=? WHERE e.activity_type='project' AND e.is_published=1 AND c.is_published=1 ORDER BY e.title LIMIT 100`).all(req.user.id)}));
+router.get('/projects',student,(req,res)=>res.json({projects:db.prepare(`SELECT e.id,e.title,e.description,e.xp_reward,e.language,u.lesson_id,c.id AS course_id,c.title AS course_title,c.difficulty,l.title AS prerequisite_lesson,CASE WHEN u.lesson_id IS NULL OR lp.completed_at IS NOT NULL THEN 1 ELSE 0 END AS unlocked,p.completed_at FROM exercises e JOIN courses c ON c.id=e.course_id LEFT JOIN project_unlocks u ON u.exercise_id=e.id LEFT JOIN lessons l ON l.id=u.lesson_id LEFT JOIN user_lesson_progress lp ON lp.lesson_id=u.lesson_id AND lp.user_id=? LEFT JOIN user_exercise_progress p ON p.exercise_id=e.id AND p.user_id=? WHERE e.activity_type='project' AND e.is_published=1 AND c.is_published=1 AND (e.id LIKE 'learnio-project-%' OR e.id='learnio-next-project-score-report') ORDER BY c.difficulty,e.title LIMIT 100`).all(req.user.id,req.user.id)}));
 router.get('/notifications',(req,res)=>res.json({notifications:db.prepare('SELECT id,message,created_at,read_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100').all(req.user.id)}));
 router.post('/notifications/:id/read',(req,res)=>{
     const r=db.prepare('UPDATE notifications SET read_at=COALESCE(read_at,CURRENT_TIMESTAMP) WHERE id=? AND user_id=?').run(req.params.id,req.user.id);if(!r.changes)return notFound(res);res.json({ok:true});
@@ -141,6 +143,22 @@ router.get('/admin/subscription-requests',admin,(req,res)=>res.json({requests:li
 for(const action of ['approve','reject'])router.post('/admin/subscription-requests/:id/'+action,admin,(req,res,next)=>{
     try{res.json(resolveSubscriptionRequest(db,req.user.id,req.params.id,action));}
     catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message});next(error);}
+});
+router.get('/tutor',(req,res)=>res.json(getTutorState(db,req.user.id)));
+router.post('/tutor/request',rateLimit({windowMs:60000,limit:5,keyGenerator:req=>req.user.id}),(req,res,next)=>{
+    try{const result=requestTutorUpgrade(db,req.user.id);res.status(result.created?201:200).json({...result,status:result.request.status});}
+    catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message,code:error.code});next(error);}
+});
+router.get('/admin/tutor-requests',admin,(req,res)=>res.json({requests:listTutorRequests(db)}));
+for(const action of ['approve','reject'])router.post('/admin/tutor-requests/:id/'+action,admin,(req,res,next)=>{
+    try{res.json(resolveTutorRequest(db,req.user.id,req.params.id,action));}
+    catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message});next(error);}
+});
+router.get('/gifts',(req,res)=>res.json(giftState(db,req.user.id)));
+router.post('/gifts/:id/send',rateLimit({windowMs:60000,limit:10,keyGenerator:req=>req.user.id}),(req,res,next)=>{
+    const p=parse(z.object({email:z.string().trim().email().max(254),message:z.string().trim().max(140).optional()}),req,res);if(!p)return;
+    try{res.json(sendGift(db,req.user.id,req.params.id,p.email,p.message||''));}
+    catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message,code:error.code});next(error);}
 });
 router.get('/admin/users/:id/membership',admin,(req,res)=>{
     if(!db.prepare('SELECT 1 FROM users WHERE id=?').get(req.params.id))return notFound(res);

@@ -1,5 +1,14 @@
 # Changelog
 
+## English Premium UI, topbar icons, Tutor upgrade, curated projects, advanced courses and animated gifts (2026-12-18)
+- AI Tutor lock overlay, Premium page and the sidebar Premium item are in English again. Settings, Achievements, Rewards and Notifications moved from the sidebar to icon buttons in the top bar next to the role label.
+- Tutor role upgrade: 50,000 toman request on the Premium page. A student sends a request, an administrator approves or rejects it in the Admin panel, and approval changes the role from `student` to `instructor`. Migration 8 adds `tutor_requests`. API: `GET /api/platform/tutor`, `POST /api/platform/tutor/request`, `GET /api/platform/admin/tutor-requests`, `POST /api/platform/admin/tutor-requests/:id/approve|reject`.
+- Projects page now lists curated practical projects that unlock automatically after their prerequisite lesson is completed. Migration 8 adds `project_unlocks`. Five new projects (Python, JavaScript, SQL) were seeded with real tasks and hidden tests; teacher-authored projects are no longer listed there.
+- New intermediate and advanced courses for Python, JavaScript, Java and SQL (7 courses, 21 lessons) with W3Schools-style study guides (objectives, concepts, worked example, expected output, common mistakes, practice) and a graded quiz per lesson. Examples and titles use themes from Game of Thrones, Star Wars, Elden Ring, Harry Potter and The Matrix.
+- Rewards shop adds franchise titles (Warden of the North, Jedi Master, Elden Lord, Hogwarts Prefect) and themes (Winterfell, Tatooine, The Lands Between, Matrix) with previews.
+- New Gifts page: 12 animated collectible gifts from films, series and games (Game of Thrones, Star Wars, Elden Ring, The Lord of the Rings, Harry Potter, Zelda). Learners spend XP to send a gift with an optional message to another learner by email; the gift appears in the recipient collection with a CSS animation. Migration 8 adds `user_gifts`. API: `GET /api/platform/gifts`, `POST /api/platform/gifts/:id/send`.
+- Real database backed up to `backups/before-gifts-tutor-v8-*.db` and migrated to version 8 (12 courses, 44 lessons, 6 projects, integrity check ok). `npm test`: 30/30 pass. Browser visual verification was not performed.
+
 ## Theme previews, AI Tutor lock and Premium purchase page (2026-12-18)
 - Rewards shop shows a color preview for each theme and a Preview button that applies the theme temporarily, with an Exit preview bar. Preview does not save an active theme.
 - AI Tutor shows a blurred chat with a lock overlay and the Persian message «برای استفاده از این بخش اکانت Premium بخرید» plus a button to the Premium page for Free accounts.

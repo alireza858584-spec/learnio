@@ -7,7 +7,15 @@ const catalog = [
     { id: 'theme-aurora', type: 'theme', name: 'Aurora Theme', name_fa: 'پوسته شفق', description: 'Teal and violet colors for the whole site.', cost: 200, value: 'aurora' },
     { id: 'theme-sunset', type: 'theme', name: 'Sunset Theme', name_fa: 'پوسته غروب', description: 'Warm orange and gold colors.', cost: 250, value: 'sunset' },
     { id: 'theme-forest', type: 'theme', name: 'Forest Theme', name_fa: 'پوسته جنگل', description: 'Fresh green colors for focused study.', cost: 250, value: 'forest' },
-    { id: 'theme-ocean', type: 'theme', name: 'Ocean Theme', name_fa: 'پوسته اقیانوس', description: 'Calm blue colors for late-night coding.', cost: 300, value: 'ocean' }
+    { id: 'theme-ocean', type: 'theme', name: 'Ocean Theme', name_fa: 'پوسته اقیانوس', description: 'Calm blue colors for late-night coding.', cost: 300, value: 'ocean' },
+    { id: 'title-warden-north', type: 'title', name: 'Warden of the North', name_fa: 'نگهبان شمال', description: 'A Game of Thrones title for steady defenders of the codebase.', cost: 300, value: 'Warden of the North' },
+    { id: 'title-jedi-master', type: 'title', name: 'Jedi Master', name_fa: 'استاد جدای', description: 'A Star Wars title for calm problem solvers.', cost: 400, value: 'Jedi Master' },
+    { id: 'title-elden-lord', type: 'title', name: 'Elden Lord', name_fa: 'ارباب الدن رینگ', description: 'An Elden Ring title for learners who never give up.', cost: 500, value: 'Elden Lord' },
+    { id: 'title-hogwarts-prefect', type: 'title', name: 'Hogwarts Prefect', name_fa: 'مفتش هاگوارتز', description: 'A Harry Potter title for helpful classmates.', cost: 250, value: 'Hogwarts Prefect' },
+    { id: 'theme-winterfell', type: 'theme', name: 'Winterfell Theme', name_fa: 'پوسته وینترفل', description: 'Cold blue and steel colors from Game of Thrones.', cost: 320, value: 'winterfell' },
+    { id: 'theme-tatooine', type: 'theme', name: 'Tatooine Theme', name_fa: 'پوسته تاتویین', description: 'Desert gold and binary-sun orange from Star Wars.', cost: 320, value: 'tatooine' },
+    { id: 'theme-lands-between', type: 'theme', name: 'The Lands Between Theme', name_fa: 'پوسته سرزمین‌های میانی', description: 'Ancient gold and ash from Elden Ring.', cost: 350, value: 'landsbetween' },
+    { id: 'theme-matrix', type: 'theme', name: 'Matrix Theme', name_fa: 'پوسته ماتریکس', description: 'Green terminal glow for late-night hackers.', cost: 360, value: 'matrix' }
 ];
 
 function findReward(rewardId) {

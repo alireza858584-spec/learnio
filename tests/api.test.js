@@ -9,7 +9,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
     t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
     for(let i=0;i<300;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===299)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
-    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6,7]);
+    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6,7,8]);
     async function call(url,{method='GET',body,cookie,origin}={}){const r=await fetch(base+url,{method,headers:{...(cookie?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{}),...(origin?{origin}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
     async function register(name){const r=await call('/api/auth/register',{method:'POST',body:{name,email:name+'@example.test',password:'test-password-123'}});assert.equal(r.status,201,JSON.stringify(r.data));return {cookie:r.cookie,id:r.data.user.id};}
     const student=await register('student'),teacher=await register('teacher'),other=await register('other'),admin=await register('administrator');
@@ -23,8 +23,8 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.ok(builtIn.lessons.every(l=>l.content.includes('LEARNING OBJECTIVES')&&l.content.includes('WORKED EXAMPLE')));
     const nextCourse=(await call('/api/courses/course-learnio-python-next-steps',{cookie:student.cookie})).data.course;
     assert.equal(nextCourse.totalExercises,6);assert.equal(nextCourse.lessons.length,6);assert.equal(nextCourse.progressPercent,0);
-    assert.equal(db.prepare("SELECT COUNT(*) n FROM exercises WHERE course_id=? AND activity_type='project'").get(nextCourse.id).n,1);
-    assert.equal(db.prepare("SELECT COUNT(*) n FROM exercise_test_cases t JOIN exercises e ON e.id=t.exercise_id WHERE e.course_id=?").get(nextCourse.id).n,28);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM exercises WHERE course_id=? AND activity_type='project'").get(nextCourse.id).n,2);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM exercise_test_cases t JOIN exercises e ON e.id=t.exercise_id WHERE e.course_id=?").get(nextCourse.id).n,32);
     assert.deepEqual(require('../src/database/seedCurriculum').seedCurriculum(db),{updated:0,added:0});
     const originalLesson=builtIn.lessons[0];
     db.prepare('UPDATE lessons SET content=? WHERE id=?').run('Legacy instructor notes.',originalLesson.id);
@@ -75,6 +75,24 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.ok([200,503].includes(javaCode.status),'Java runs or reports a missing runtime: '+JSON.stringify(javaCode.data));
     if(javaCode.status===200)assert.equal(javaCode.data.status,'passed');
     assert.deepEqual(require('../src/database/seedWebCurriculum').seedWebCurriculum(db),{addedCourses:0,addedLessons:0,addedExercises:0});
+    assert.deepEqual(require('../src/database/seedExtraCurriculum').seedExtraCurriculum(db),{addedCourses:0,addedLessons:0,addedExercises:0});
+    assert.deepEqual(require('../src/database/seedProjects').seedProjects(db),{added:0});
+    // Extra beginner/intermediate/advanced courses use W3Schools-style guides with franchise themes.
+    const extra=(await call('/api/courses?difficulty=advanced',{cookie:student.cookie})).data.courses;
+    assert.ok(['course-python-advanced','course-javascript-advanced','course-java-advanced','course-sql-advanced'].every(id=>extra.some(c=>c.id===id)));
+    const jsAdv=(await call('/api/courses/course-javascript-advanced',{cookie:student.cookie})).data.course;
+    assert.equal(jsAdv.lessons.length,3);assert.equal(jsAdv.totalExercises,3);
+    assert.ok(jsAdv.lessons.every(l=>l.content.includes('LEARNIO STUDY GUIDE')&&l.content.includes('WORKED EXAMPLE')&&l.content.includes('COMMON MISTAKES')));
+    // Curated projects appear automatically and stay locked until their lesson is completed.
+    const projectList=await call('/api/platform/projects',{cookie:student.cookie});assert.equal(projectList.status,200);
+    const curated=projectList.data.projects;
+    assert.ok(curated.some(p=>p.id==='learnio-project-winterfell-budget'&&p.unlocked===0&&p.prerequisite_lesson));
+    assert.ok(curated.some(p=>p.id==='learnio-next-project-score-report'&&p.unlocked===1));
+    const loopsLesson=db.prepare("SELECT id FROM lessons WHERE course_id='course-python-fundamentals' ORDER BY position DESC LIMIT 1").get();assert.ok(loopsLesson);
+    db.prepare('INSERT INTO user_lesson_progress(user_id,lesson_id) VALUES (?,?)').run(student.id,loopsLesson.id);
+    const unlockedProjects=(await call('/api/platform/projects',{cookie:student.cookie})).data.projects;
+    assert.equal(unlockedProjects.find(p=>p.id==='learnio-project-winterfell-budget').unlocked,1);
+    db.prepare('DELETE FROM user_lesson_progress WHERE user_id=? AND lesson_id=?').run(student.id,loopsLesson.id);
     // XP rewards shop: redeem, spend, equip and reject invalid requests.
     const rewards0=await call('/api/platform/rewards',{cookie:student.cookie});
     assert.equal(rewards0.status,200);assert.equal(rewards0.data.xp,245);assert.ok(rewards0.data.rewards.length>=8);
@@ -190,6 +208,33 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const token='a'.repeat(64);db.prepare('INSERT INTO account_tokens(hash,user_id,purpose,expires_at) VALUES (?,?,?,?)').run(createHash('sha256').update(token).digest('hex'),student.id,'verify',Date.now()+60000);
     assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,200);assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,400);
     const unavailable=await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'hello'}});assert.equal(unavailable.status,502);assert.equal(unavailable.data.code,'AI_PROVIDER_FAILURE');
+    // Tutor role upgrade: 50,000 toman request, admin approve/reject, role changes to instructor.
+    const learner=await register('learner');
+    const t0=await call('/api/platform/tutor',{cookie:learner.cookie});assert.equal(t0.status,200);assert.equal(t0.data.priceToman,50000);assert.equal(t0.data.role,'student');assert.equal(t0.data.latestRequest,null);
+    assert.equal((await call('/api/platform/admin/tutor-requests',{cookie:learner.cookie})).status,403);
+    const tr1=await call('/api/platform/tutor/request',{cookie:learner.cookie,method:'POST',body:{}});assert.equal(tr1.status,201,JSON.stringify(tr1.data));assert.equal(tr1.data.request.price_toman,50000);
+    const tr2=await call('/api/platform/tutor/request',{cookie:learner.cookie,method:'POST',body:{}});assert.equal(tr2.status,200);assert.equal(tr2.data.request.id,tr1.data.request.id);
+    assert.equal((await call('/api/platform/tutor/request',{cookie:teacher.cookie,method:'POST',body:{}})).status,409);
+    const tList=await call('/api/platform/admin/tutor-requests',{cookie:admin.cookie});assert.ok(tList.data.requests.some(r=>r.id===tr1.data.request.id&&r.status==='pending'));
+    const tApproved=await call('/api/platform/admin/tutor-requests/'+tr1.data.request.id+'/approve',{cookie:admin.cookie,method:'POST'});assert.equal(tApproved.status,200);assert.equal(tApproved.data.role,'instructor');
+    assert.equal((await call('/api/auth/me',{cookie:learner.cookie})).data.user.role,'instructor');
+    assert.equal((await call('/api/platform/tutor/request',{cookie:learner.cookie,method:'POST',body:{}})).status,409);
+    assert.equal((await call('/api/platform/admin/tutor-requests/'+tr1.data.request.id+'/approve',{cookie:admin.cookie,method:'POST'})).status,409);
+    assert.equal((await call('/api/platform/admin/tutor-requests/no-such-id/reject',{cookie:admin.cookie,method:'POST'})).status,404);
+    const tr3=await call('/api/platform/tutor/request',{cookie:student.cookie,method:'POST',body:{}});assert.equal(tr3.status,201);
+    const tRejected=await call('/api/platform/admin/tutor-requests/'+tr3.data.request.id+'/reject',{cookie:admin.cookie,method:'POST'});assert.equal(tRejected.status,200);assert.equal(tRejected.data.role,'student');
+    assert.equal((await call('/api/auth/me',{cookie:student.cookie})).data.user.role,'student');
+    // Animated gifts: spend XP, send to another learner, reject bad input.
+    db.prepare('UPDATE users SET xp=300 WHERE id=?').run(learner.id);
+    const g0=await call('/api/platform/gifts',{cookie:learner.cookie});assert.equal(g0.status,200);assert.equal(g0.data.xp,300);assert.ok(g0.data.gifts.length>=10);assert.ok(g0.data.gifts.every(g=>g.emoji&&g.animation));
+    assert.equal((await call('/api/platform/gifts/no-such-gift/send',{cookie:learner.cookie,method:'POST',body:{email:'student@example.test'}})).status,404);
+    assert.equal((await call('/api/platform/gifts/gift-golden-runes/send',{cookie:learner.cookie,method:'POST',body:{email:'learner@example.test'}})).status,409);
+    assert.equal((await call('/api/platform/gifts/gift-golden-runes/send',{cookie:learner.cookie,method:'POST',body:{email:'nobody@example.test'}})).status,404);
+    const sentGift=await call('/api/platform/gifts/gift-golden-runes/send',{cookie:learner.cookie,method:'POST',body:{email:'student@example.test',message:'For the Night Watch'}});
+    assert.equal(sentGift.status,200,JSON.stringify(sentGift.data));assert.equal(sentGift.data.xp,210);assert.equal(sentGift.data.sentCount,1);
+    assert.equal((await call('/api/platform/gifts/gift-elden-ring/send',{cookie:learner.cookie,method:'POST',body:{email:'student@example.test'}})).status,409);
+    const studentGifts=await call('/api/platform/gifts',{cookie:student.cookie});assert.equal(studentGifts.data.received.length,1);assert.equal(studentGifts.data.received[0].giftId,'gift-golden-runes');assert.equal(studentGifts.data.received[0].senderName,'learner');assert.equal(studentGifts.data.received[0].message,'For the Night Watch');
+    assert.equal(db.prepare('SELECT SUM(amount) n FROM xp_ledger WHERE user_id=?').get(learner.id).n,-90);
     assert.equal((await call('/api/auth/logout',{cookie:student.cookie,method:'POST'})).status,200);assert.equal((await call('/api/auth/me',{cookie:student.cookie})).status,401);
-    assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,4);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
+    assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,5);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
 });

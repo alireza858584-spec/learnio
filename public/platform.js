@@ -22,34 +22,66 @@ const platform = (()=>{
             const head=card(content,'Your XP');info(head,`${d.xp} XP available · Level ${d.level}`);info(head,'Earn XP by completing lessons and exercises. Spend it on themes and titles.');
             const previewing=getThemePreview();
             for(const r of d.rewards){const c=card(content,r.name+(r.owned?' ✓':''));info(c,r.description);info(c,r.type==='theme'?'Theme':'Profile title');if(r.type==='theme')c.append(themeMockup(r.name,r.value));if(r.owned){const state=el('p',r.equipped?'Equipped':'Owned','small muted');c.append(state);btn(c,r.equipped?'Unequip':'Equip',async()=>{const res=await request('/rewards/'+r.id+'/equip','POST');applyRewardState(res);notify(r.equipped?'Unequipped.':'Equipped.');await view(id);});}else{const b=btn(c,`Redeem · ${r.cost} XP`,async()=>{if(!window.confirm(`Spend ${r.cost} XP on ${r.name}?`))return;const res=await request('/rewards/'+r.id+'/redeem','POST');applyRewardState(res);notify('Reward unlocked!');await view(id);});if(d.xp<r.cost){b.disabled=true;info(c,'You need more XP for this reward.');}}if(r.type==='theme'){const active=previewing===r.value;const pb=btn(c,active?'Previewing…':'Preview',async()=>{if(getThemePreview()===r.value){stopThemePreview();}else{startThemePreview(r.value,r.name);}await view(id);});if(active)pb.disabled=true;}}
-        } else if(id==='premium'){
-            const d=await request('/premium');const m=d.membership||{};const price=Number(d.priceToman||189000).toLocaleString('en-US');
-            const plan=el('div',undefined,'premium-card');plan.append(el('div','PREMIUM','tag'));plan.append(el('h2','اشتراک Premium لرنیو'));
-            const p=el('div',undefined,'premium-price');p.textContent=price+' تومان';plan.append(p);
-            info(plan,`مدت اشتراک: ${d.days||30} روز`);
-            const list=el('ul',undefined,'premium-features');for(const f of ['دسترسی کامل به AI Tutor','تا ۱۰۰ پاسخ AI در روز','پاسخ به سوالات برنامه‌نویسی با هوش مصنوعی'])list.append(el('li',f));plan.append(list);
+                } else if(id==='premium'){
+            const d=await request('/premium'),t=await request('/tutor');const m=d.membership||{};const price=Number(d.priceToman||189000).toLocaleString('en-US');
+            const plan=el('div',undefined,'premium-card');plan.append(el('div','PREMIUM','tag'));plan.append(el('h2','Learnio Premium'));
+            const p=el('div',undefined,'premium-price');p.textContent=price+' toman';plan.append(p);
+            info(plan,`Subscription length: ${d.days||30} days`);
+            const list=el('ul',undefined,'premium-features');for(const f of ['Full access to AI Tutor','Up to 100 AI replies per day','Programming answers from your AI tutor'])list.append(el('li',f));plan.append(list);
             const status=el('p',undefined,'premium-status');
             if(m.plan==='premium'){
-                status.textContent='اشتراک Premium شما فعال است'+(m.expiresAt?' تا '+new Date(m.expiresAt).toLocaleString('fa-IR'):'')+'.';
+                status.textContent='Your Premium subscription is active'+(m.expiresAt?' until '+new Date(m.expiresAt).toLocaleString():'')+'.';
                 plan.append(status);
             } else if(d.latestRequest&&d.latestRequest.status==='pending'){
-                status.textContent='درخواست خرید شما ثبت شده و در انتظار تأیید مدیر است. برای هماهنگی پرداخت با شما تماس می‌گیریم.';
+                status.textContent='Your purchase request is registered and waiting for administrator approval. We will contact you to arrange payment.';
                 plan.append(status);
             } else {
-                if(d.latestRequest&&d.latestRequest.status==='rejected')info(plan,'درخواست قبلی رد شد. می‌توانید دوباره درخواست بدهید.');
-                status.textContent='پرداخت آنلاین هنوز فعال نیست. با ثبت درخواست، مدیر برای هماهنگی پرداخت با شما تماس می‌گیرد و اشتراک را فعال می‌کند.';
+                if(d.latestRequest&&d.latestRequest.status==='rejected')info(plan,'Your previous request was rejected. You can send a new request.');
+                status.textContent='Online payment is not connected yet. When you send a request, an administrator contacts you to arrange payment and activates the subscription.';
                 plan.append(status);
-                btn(plan,'خرید اشتراک',async()=>{if(!window.confirm(`درخواست خرید اشتراک Premium با قیمت ${price} تومان ثبت شود؟`))return;await request('/premium/request','POST',{});notify('درخواست خرید ثبت شد.');await view(id);});
+                btn(plan,'Buy Premium',async()=>{if(!window.confirm(`Send a Premium subscription request for ${price} toman?`))return;await request('/premium/request','POST',{});notify('Purchase request sent.');await view(id);});
             }
             content.append(plan);
-            const note=card(content,'اشتراک چطور فعال می‌شود؟');
-            info(note,'۱. دکمه «خرید اشتراک» را بزنید تا درخواست شما ثبت شود.');
-            info(note,'۲. مدیر با شما تماس می‌گیرد و پرداخت را هماهنگ می‌کند.');
-            info(note,'۳. بعد از تأیید مدیر، اشتراک Premium برای ۳۰ روز فعال می‌شود.');
+            const how=card(content,'How activation works');
+            info(how,'1. Press Buy Premium to register your request.');
+            info(how,'2. An administrator contacts you to arrange payment.');
+            info(how,'3. After administrator approval, Premium is active for 30 days.');
+            const tutorPrice=Number(t.priceToman||50000).toLocaleString('en-US');
+            const tutor=el('div',undefined,'premium-card');tutor.append(el('div','TUTOR ROLE','tag'));tutor.append(el('h2','Become a Tutor'));
+            const tp=el('div',undefined,'premium-price');tp.textContent=tutorPrice+' toman';tutor.append(tp);
+            info(tutor,'One-time payment that changes your role from Student to Tutor (instructor). Tutors can create classrooms and teach courses.');
+            const tstatus=el('p',undefined,'premium-status');
+            if(t.role!=='student'){
+                tstatus.textContent='Your role is already '+t.role.charAt(0).toUpperCase()+t.role.slice(1)+'.';
+                tutor.append(tstatus);
+            } else if(t.latestRequest&&t.latestRequest.status==='pending'){
+                tstatus.textContent='Your Tutor upgrade request is registered and waiting for administrator approval. We will contact you to arrange payment.';
+                tutor.append(tstatus);
+            } else {
+                if(t.latestRequest&&t.latestRequest.status==='rejected')info(tutor,'Your previous Tutor request was rejected. You can send a new request.');
+                tstatus.textContent='Send a request. An administrator contacts you to arrange payment. After approval your role changes to Tutor. Sign in again to see the Instructor panel.';
+                tutor.append(tstatus);
+                btn(tutor,'Become a Tutor',async()=>{if(!window.confirm(`Send a Tutor upgrade request for ${tutorPrice} toman?`))return;await request('/tutor/request','POST',{});notify('Tutor upgrade request sent.');await view(id);});
+            }
+            content.append(tutor);
         } else if(id==='achievements'){
             const d=await request('/learning');const c=card(content,'Learning progress');info(c,`${d.xp} XP · Level ${d.level} · ${d.streak} day streak (UTC) · ${d.completedExercises} completed exercises`);for(const a of d.achievements){const x=card(content,a.title);info(x,a.description);info(x,a.unlocked?'Unlocked · '+a.unlockedAt+' UTC':'Locked · '+a.progress+' / '+a.target);const bar=el('progress');bar.max=a.target;bar.value=a.progress;bar.setAttribute('aria-label',a.title+' progress');x.append(bar);}
         } else if(id==='projects'){
-            const d=await request('/projects');if(!d.projects.length)info(content,'No published projects yet. Instructors can create a Python project in the course authoring panel.');for(const p of d.projects){const c=card(content,p.title);info(c,p.description);info(c,p.completed_at?'Completed':`Reward: ${p.xp_reward} XP`);btn(c,'Open project',async()=>{go('exercise',{exerciseId:p.id});});}
+            const d=await request('/projects');
+            info(content,'Projects are real build tasks. Each project unlocks automatically when you complete its lesson.');
+            if(!d.projects.length)info(content,'No projects are available yet.');
+            for(const p of d.projects){const c=card(content,p.title+(p.completed_at?' ✓':''));info(c,`${p.course_title} · ${p.difficulty} · ${p.language}`);info(c,p.description);if(p.prerequisite_lesson)info(c,'Unlocks after lesson: '+p.prerequisite_lesson);info(c,p.completed_at?'Completed':`Reward: ${p.xp_reward} XP`);if(p.unlocked){btn(c,'Open project',async()=>{go('exercise',{exerciseId:p.id});});}else{info(c,'Locked — complete the lesson first.');}}
+        } else if(id==='gifts'){
+            const d=await request('/gifts');
+            const head=card(content,'Your gifts');info(head,`${d.xp} XP available · ${d.sentCount} gifts sent`);info(head,'Gift prices use XP. Every gift animates in your collection.');
+            if(!d.received.length)info(head,'No gifts yet. Ask a classmate to send you one.');
+            const mine=el('div',undefined,'gifts-grid');
+            for(const r of d.received){const g=d.gifts.find(x=>x.id===r.giftId);if(!g)continue;const c=el('div',undefined,'gift-card');const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(el('span',g.emoji,'gift-emoji'));c.append(art);c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));info(c,`From ${r.senderName} · ${r.createdAt}`);if(r.message)c.append(el('p',r.message,'gift-message'));mine.append(c);}
+            if(d.received.length)head.append(mine);
+            const catalog=card(content,'Gift shop');info(catalog,'Choose a gift, enter the email of another learner, and send it. The gift appears in their collection with an animation.');
+            const grid=el('div',undefined,'gifts-grid');
+            for(const g of d.gifts){const c=el('div',undefined,'gift-card');const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(el('span',g.emoji,'gift-emoji'));c.append(art);c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));info(c,g.description);c.append(el('div',g.priceXp+' XP','gift-price'));const email=field(c,'Recipient email','email');const msg=field(c,'Message (optional)','text');msg.required=false;msg.maxLength=140;const b=btn(c,'Send gift',async()=>{if(!window.confirm(`Send ${g.name} to ${email.value.trim()} for ${g.priceXp} XP?`))return;const res=await request('/gifts/'+g.id+'/send','POST',{email:email.value.trim(),message:msg.value.trim()});if(currentUser){currentUser.xp=res.xp;const xpEl=document.getElementById('xp');if(xpEl)xpEl.textContent=Number(res.xp||0).toLocaleString()+' XP';}notify('Gift sent!');await view(id);});if(d.xp<g.priceXp){b.disabled=true;info(c,'You need more XP for this gift.');}grid.append(c);}
+            catalog.append(grid);
         } else if(id==='assignments'){
             const join=card(content,'Join a classroom');const code=field(join,'Enrollment code');btn(join,'Join',async()=>{await request('/classrooms/join','POST',{code:code.value.trim()});notify('Classroom joined.');await view(id);});
             const d=await request('/assignments');if(!d.assignments.length)info(content,'No assignments yet.');for(const a of d.assignments){const c=card(content,a.title);info(c,`${a.classroom} · Due ${new Date(a.due_at).toLocaleString()} · Best score ${a.bestScore??'—'}`);info(c,a.description);if(a.feedback)info(c,'Instructor feedback: '+a.feedback);const code=field(c,'Python solution','textarea',a.starter_code||'');code.className='code';btn(c,'Submit assignment',async()=>{const r=await request('/assignments/'+encodeURIComponent(a.id)+'/submit','POST',{code:code.value});notify(`${r.status}: ${r.score}%`);await view(id);});}
@@ -64,6 +96,8 @@ const platform = (()=>{
             const d=await request('/admin/overview');const c=card(content,'Platform statistics');info(c,`${d.users} users · ${d.courses} courses · ${d.classrooms} classrooms · ${d.submissions} submissions`);info(c,`AI tokens recorded: ${d.aiUsage.promptTokens+d.aiUsage.completionTokens}`);for(const a of d.audit)info(c,`${a.created_at} · ${a.action} · ${a.target_id}`);
             const reqs=await request('/admin/subscription-requests');const rc=card(content,'Premium purchase requests');if(!reqs.requests.length)info(rc,'No purchase requests.');
             for(const r of reqs.requests){const x=card(rc,`${r.name} · ${r.email}`);info(x,`${r.status} · ${Number(r.price_toman).toLocaleString()} toman · ${r.created_at} UTC`);if(r.status==='pending'){btn(x,'Approve · Premium 30 days',async()=>{if(!window.confirm(`Approve Premium for ${r.email}?`))return;await request('/admin/subscription-requests/'+r.id+'/approve','POST');notify('Premium activated.');await view(id);});btn(x,'Reject',async()=>{if(!window.confirm(`Reject the request from ${r.email}?`))return;await request('/admin/subscription-requests/'+r.id+'/reject','POST');notify('Request rejected.');await view(id);});}}
+            const tutorReqs=await request('/admin/tutor-requests');const tc=card(content,'Tutor upgrade requests');if(!tutorReqs.requests.length)info(tc,'No Tutor requests.');
+            for(const r of tutorReqs.requests){const x=card(tc,`${r.name} · ${r.email}`);info(x,`${r.status} · ${Number(r.price_toman).toLocaleString()} toman · ${r.created_at} UTC`);if(r.status==='pending'){btn(x,'Approve · make Tutor',async()=>{if(!window.confirm(`Change ${r.email} from Student to Tutor?`))return;await request('/admin/tutor-requests/'+r.id+'/approve','POST');notify('Tutor role activated.');await view(id);});btn(x,'Reject',async()=>{if(!window.confirm(`Reject the Tutor request from ${r.email}?`))return;await request('/admin/tutor-requests/'+r.id+'/reject','POST');notify('Tutor request rejected.');await view(id);});}}
             const users=card(content,'User management');let offset=0;const list=el('div');users.append(list);const load=async()=>{const u=await request('/admin/users?offset='+offset);list.replaceChildren();for(const user of u.users){const x=card(list,user.name+' · '+user.email);const r=select(x,'Role',['student','instructor','admin'],user.role);const s=select(x,'Status',['active','disabled'],user.account_status);btn(x,'Save',async()=>{await request('/admin/users/'+user.id,'PATCH',{role:r.value,status:s.value});notify('Account updated.');});const plan=select(x,'Membership',['free','premium']);const days=field(x,'Premium duration (days)','number','30');days.min=1;days.max=365;const status=el('p','Membership not loaded','muted small');x.append(status);let loaded=false;const show=m=>{loaded=true;plan.value=m.plan;status.textContent=m.plan==='premium'?'Premium until '+new Date(m.expiresAt).toLocaleString():'Free plan';};btn(x,'Load membership',async()=>show(await request('/admin/users/'+user.id+'/membership')));btn(x,'Save membership',async()=>{if(!loaded){notify('Load membership first.');return;}if(!window.confirm('Change membership for this account?'))return;show(await request('/admin/users/'+user.id+'/membership','PUT',plan.value==='premium'?{plan:'premium',days:Number(days.value)}:{plan:'free'}));notify('Membership updated.');});}if(!u.users.length)info(list,'No more users.');};btn(users,'Previous 50',async()=>{offset=Math.max(0,offset-50);await load();});btn(users,'Next 50',async()=>{offset+=50;await load();});await load();
         } else if(id==='settings'){
             const c=card(content,'Profile');const name=field(c,'Name','text',currentUser.name);btn(c,'Save name',async()=>{const d=await apiRequest('/api/auth/profile',{method:'PATCH',body:JSON.stringify({name:name.value})});currentUser.name=d.name;notify('Profile updated.');});info(c,currentUser.email_verified_at?'Email verified':'Email not verified');btn(c,'Send verification link',async()=>{const d=await apiRequest('/api/auth/email/verify/request',{method:'POST'});notify(d.message);});const p=card(content,'Change password');const old=field(p,'Current password','password');const next=field(p,'New password','password');btn(p,'Change password',async()=>{await apiRequest('/api/auth/password',{method:'POST',body:JSON.stringify({currentPassword:old.value,newPassword:next.value})});showAuth('Password changed. Sign in again.','login');});const m=await request('/membership');const membership=card(content,'Membership — '+(m.plan==='premium'?'Premium':'Free'));info(membership,`AI replies today: ${m.used} · Remaining: ${m.remaining} · Resets at 00:00 UTC`);if(m.expiresAt)info(membership,'Premium expires: '+new Date(m.expiresAt).toLocaleString());for(const plan of ['free','premium']){const x=card(content,plan==='free'?'Free plan':'Premium plan');info(x,(plan==='free'?'AI Tutor and instructor AI review not included · Courses, Practice Lab, projects and progress tracking':`${m.limits.premium} AI requests per day (Tutor and instructor review) · Courses, Practice Lab, projects and progress tracking`));info(x,plan===m.plan?'Current plan':plan==='premium'?'Buy Premium from the Premium page.':'Available after premium expiry or administrator downgrade.');}btn(membership,'Open Premium page',async()=>{go('premium');});info(membership,'Premium purchase requests are reviewed by an administrator. Online payment is not connected yet.');
