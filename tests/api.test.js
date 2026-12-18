@@ -9,7 +9,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);let db;
     t.after(async()=>{if(db)db.close();if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}fs.rmSync(dir,{recursive:true,force:true});});
     for(let i=0;i<300;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}if(i===299)throw Error(logs);await new Promise(r=>setTimeout(r,50));}
-    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6,7,8]);
+    db=new Database(file);db.pragma('foreign_keys=ON');assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version),[1,2,3,4,5,6,7,8,9]);
     async function call(url,{method='GET',body,cookie,origin}={}){const r=await fetch(base+url,{method,headers:{...(cookie?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{}),...(origin?{origin}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
     async function register(name){const r=await call('/api/auth/register',{method:'POST',body:{name,email:name+'@example.test',password:'test-password-123'}});assert.equal(r.status,201,JSON.stringify(r.data));return {cookie:r.cookie,id:r.data.user.id};}
     const student=await register('student'),teacher=await register('teacher'),other=await register('other'),admin=await register('administrator');
@@ -227,7 +227,7 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call('/api/auth/me',{cookie:student.cookie})).data.user.role,'student');
     // Animated gifts: spend XP, send to another learner, reject bad input.
     db.prepare('UPDATE users SET xp=300 WHERE id=?').run(learner.id);
-    const g0=await call('/api/platform/gifts',{cookie:learner.cookie});assert.equal(g0.status,200);assert.equal(g0.data.xp,300);assert.ok(g0.data.gifts.length>=10);assert.ok(g0.data.gifts.every(g=>g.emoji&&g.animation&&g.art));assert.notEqual(g0.data.gifts.find(g=>g.id==='gift-elden-ring').art,g0.data.gifts.find(g=>g.id==='gift-one-ring').art);
+    const g0=await call('/api/platform/gifts',{cookie:learner.cookie});assert.equal(g0.status,200);assert.equal(g0.data.xp,300);assert.ok(g0.data.gifts.length>=185);assert.ok(g0.data.gifts.every(g=>g.emoji&&g.animation&&g.art&&g.category&&g.franchise&&g.description));assert.deepEqual(g0.data.categories,['Movies & TV','Video games','Anime & animation']);assert.notEqual(g0.data.gifts.find(g=>g.id==='gift-elden-ring').art,g0.data.gifts.find(g=>g.id==='gift-one-ring').art);
     assert.equal((await call('/api/platform/gifts/no-such-gift/send',{cookie:learner.cookie,method:'POST',body:{email:'student@example.test'}})).status,404);
     // A learner can buy a gift for their own collection.
     const selfGift=await call('/api/platform/gifts/gift-golden-runes/send',{cookie:learner.cookie,method:'POST',body:{email:'learner@example.test',message:'Mine'}});
@@ -236,7 +236,13 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const sentGift=await call('/api/platform/gifts/gift-golden-runes/send',{cookie:learner.cookie,method:'POST',body:{email:'student@example.test',message:'For the Night Watch'}});
     assert.equal(sentGift.status,200,JSON.stringify(sentGift.data));assert.equal(sentGift.data.xp,120);assert.equal(sentGift.data.sentCount,2);
     assert.equal((await call('/api/platform/gifts/gift-elden-ring/send',{cookie:learner.cookie,method:'POST',body:{email:'student@example.test'}})).status,409);
-    const studentGifts=await call('/api/platform/gifts',{cookie:student.cookie});assert.equal(studentGifts.data.received.length,1);assert.equal(studentGifts.data.received[0].giftId,'gift-golden-runes');assert.equal(studentGifts.data.received[0].senderName,'learner');assert.equal(studentGifts.data.received[0].message,'For the Night Watch');
+    const studentGifts=await call('/api/platform/gifts',{cookie:student.cookie});assert.equal(studentGifts.data.received.length,1);assert.equal(studentGifts.data.received[0].giftId,'gift-golden-runes');assert.equal(studentGifts.data.received[0].senderName,'learner');assert.equal(studentGifts.data.received[0].message,'For the Night Watch');assert.equal(studentGifts.data.received[0].featured,0);
+    // Profile showcase: only the recipient can feature a received gift; toggle works.
+    const giftEntryId=studentGifts.data.received[0].id;
+    assert.equal((await call('/api/platform/gifts/received/'+giftEntryId+'/feature',{cookie:learner.cookie,method:'POST'})).status,404);
+    const featured=await call('/api/platform/gifts/received/'+giftEntryId+'/feature',{cookie:student.cookie,method:'POST'});assert.equal(featured.status,200);assert.equal(featured.data.received[0].featured,1);
+    const unfeatured=await call('/api/platform/gifts/received/'+giftEntryId+'/feature',{cookie:student.cookie,method:'POST'});assert.equal(unfeatured.status,200);assert.equal(unfeatured.data.received[0].featured,0);
+    const profileState=await call('/api/platform/profile',{cookie:student.cookie});assert.equal(profileState.status,200);assert.equal(profileState.data.user.id,student.id);assert.equal(profileState.data.tutor.role,'student');
     assert.equal(db.prepare('SELECT SUM(amount) n FROM xp_ledger WHERE user_id=?').get(learner.id).n,-180);
     assert.equal((await call('/api/auth/logout',{cookie:student.cookie,method:'POST'})).status,200);assert.equal((await call('/api/auth/me',{cookie:student.cookie})).status,401);
     assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,5);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}

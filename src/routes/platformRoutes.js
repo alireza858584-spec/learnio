@@ -11,7 +11,7 @@ const {reviewSubmission}=require('../services/instructorAiReview');
 const {listRewards,redeemReward,equipReward}=require('../services/rewards');
 const {getSubscriptionState,requestSubscription,listSubscriptionRequests,resolveSubscriptionRequest}=require('../services/subscription');
 const {getTutorState,requestTutorUpgrade,listTutorRequests,resolveTutorRequest}=require('../services/tutorUpgrade');
-const {giftState,sendGift}=require('../services/gifts');
+const {giftState,sendGift,toggleFeaturedGift}=require('../services/gifts');
 const router = express.Router();
 router.use(authenticate);
 const role = (...roles) => (req,res,next) => roles.includes(req.user.role) ? next() : res.status(403).json({error:'Permission denied.'});
@@ -154,7 +154,16 @@ for(const action of ['approve','reject'])router.post('/admin/tutor-requests/:id/
     try{res.json(resolveTutorRequest(db,req.user.id,req.params.id,action));}
     catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message});next(error);}
 });
+router.get('/profile',(req,res)=>{
+    const user=db.prepare('SELECT id,name,email,role,xp,level,active_title,active_theme,email_verified_at,created_at FROM users WHERE id=?').get(req.user.id);
+    if(!user)return notFound(res);
+    res.json({user,tutor:getTutorState(db,req.user.id)});
+});
 router.get('/gifts',(req,res)=>res.json(giftState(db,req.user.id)));
+router.post('/gifts/received/:id/feature',rateLimit({windowMs:60000,limit:30,keyGenerator:req=>req.user.id}),(req,res,next)=>{
+    try{res.json(toggleFeaturedGift(db,req.user.id,req.params.id));}
+    catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message,code:error.code});next(error);}
+});
 router.post('/gifts/:id/send',rateLimit({windowMs:60000,limit:10,keyGenerator:req=>req.user.id}),(req,res,next)=>{
     const p=parse(z.object({email:z.string().trim().email().max(254),message:z.string().trim().max(140).optional()}),req,res);if(!p)return;
     try{res.json(sendGift(db,req.user.id,req.params.id,p.email,p.message||''));}

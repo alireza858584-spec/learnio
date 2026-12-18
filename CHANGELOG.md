@@ -1,5 +1,12 @@
 # Changelog
 
+## Profile page, full gift catalog grouped by franchise, gifts in Rewards (2026-12-18)
+- New Profile page (`#profile`, sidebar and top-bar 👤 icon) shows name, role, XP, active title, Tutor upgrade shortcut, owned titles with Equip/Unequip, a Gift showcase (up to 6 featured gifts) and the full gift collection with Show/Hide buttons. API: `GET /api/platform/profile`, `POST /api/platform/gifts/received/:id/feature`. Migration 9 adds `profile_gifts`.
+- Rewards shop now includes a Gifts section with the learner gift collection and an Open gift shop button.
+- Gift catalog expanded to the full 185-item list grouped by 37 franchises in three categories: Movies & TV (76 including 3 legacy bonus gifts), Video games (52), Anime & animation (60). Each gift has a category, franchise, exact name, description, emoji, animation, XP price and its own SVG art (legacy bonus gifts: Night King Crown, Golden Runes, Mimic Chest). Old ids `gift-golden-runes`, `gift-elden-ring` (now Erdtree) and `gift-one-ring` kept for existing data and tests.
+- Gifts page now has category filter and search, and groups the shop by category and franchise. Send form is collapsed per card; `Buy for myself` stays one click.
+- Real database backed up to `backups/before-profile-gifts-v9-*.db`, migrated to version 9. `npm test`: 30/30 pass. Browser visual verification was not performed.
+
 ## English Premium UI, topbar icons, Tutor upgrade, curated projects, advanced courses and animated gifts (2026-12-18)
 - AI Tutor lock overlay, Premium page and the sidebar Premium item are in English again. Settings, Achievements, Rewards and Notifications moved from the sidebar to icon buttons in the top bar next to the role label.
 - Tutor role upgrade: 50,000 toman request on the Premium page. A student sends a request, an administrator approves or rejects it in the Admin panel, and approval changes the role from `student` to `instructor`. Migration 8 adds `tutor_requests`. API: `GET /api/platform/tutor`, `POST /api/platform/tutor/request`, `GET /api/platform/admin/tutor-requests`, `POST /api/platform/admin/tutor-requests/:id/approve|reject`.

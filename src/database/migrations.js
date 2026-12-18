@@ -75,6 +75,9 @@ const migrations = [
         CREATE TABLE user_gifts (id TEXT PRIMARY KEY, gift_id TEXT NOT NULL, sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, message TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE INDEX user_gifts_recipient ON user_gifts(recipient_id, created_at);
         CREATE TABLE project_unlocks (exercise_id TEXT PRIMARY KEY REFERENCES exercises(id) ON DELETE CASCADE, lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE);
+    `);}},
+    {version:9,up(db){db.exec(`
+        CREATE TABLE profile_gifts (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, gift_entry_id TEXT NOT NULL REFERENCES user_gifts(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,gift_entry_id));
     `);}}
 ];
 function migrate(db) {

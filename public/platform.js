@@ -15,6 +15,34 @@ const platform = (()=>{
         const bar=el('div',undefined,'tp-progress');bar.append(el('span'));inner.append(bar);main.append(inner);box.append(side,main);return box;
     }
     const rootFor=id=>document.getElementById(id+'Content');
+    const giftArt=g=>{const wrap=el('span',undefined,'gift-emoji gift-svg');if(g.art)wrap.innerHTML=g.art;else wrap.textContent=g.emoji;return wrap;};
+    function updateXp(xp){if(!currentUser)return;currentUser.xp=Number(xp)||0;const xpEl=document.getElementById('xp');if(xpEl)xpEl.textContent=Number(xp||0).toLocaleString()+' XP';}
+    function receivedGiftCard(d,r,featuredControls,onChange){
+        const g=d.gifts.find(x=>x.id===r.giftId);if(!g)return null;
+        const c=el('div',undefined,'gift-card');
+        const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(giftArt(g));c.append(art);
+        c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));
+        info(c,`${currentUser&&r.senderId===currentUser.id?'From you':'From '+r.senderName} · ${r.createdAt}`);
+        if(r.message)c.append(el('p',r.message,'gift-message'));
+        if(r.featured)c.append(el('div','Shown on profile','gift-featured'));
+        if(featuredControls){btn(c,r.featured?'Hide from profile':'Show on profile',async()=>{await onChange(r.id);});}
+        return c;
+    }
+    function sendGiftCard(d,g,rootId){
+        const c=el('div',undefined,'gift-card');
+        const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(giftArt(g));c.append(art);
+        c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));
+        info(c,g.description);c.append(el('div',g.priceXp+' XP','gift-price'));
+        const affordable=d.xp>=g.priceXp;
+        const send=async(to,text,label)=>{if(!to){notify('Enter the recipient email.');return;}if(!window.confirm(`${label} ${g.name} for ${g.priceXp} XP?`))return;const res=await request('/gifts/'+g.id+'/send','POST',{email:to,message:text});updateXp(res.xp);notify(label==='Buy'?'Gift added to your collection.':'Gift sent!');await view(rootId);};
+        const self=btn(c,'Buy for myself',()=>send(currentUser.email,'','Buy'));
+        const det=el('details',undefined,'gift-send');det.append(el('summary','Send gift'));
+        const email=field(det,'Recipient email','email');const msg=field(det,'Message (optional)','text');msg.required=false;msg.maxLength=140;
+        const b=btn(det,'Send gift',()=>send(email.value.trim(),msg.value.trim(),'Send'));
+        if(!affordable){self.disabled=true;b.disabled=true;info(c,'You need more XP for this gift.');}
+        c.append(det);
+        return c;
+    }
     async function view(id){const root=rootFor(id);if(!root||!currentUser)return;const userId=currentUser.id;root.replaceChildren(el('p','Loading…','muted'));try{
         const content=document.createDocumentFragment();
         if(id==='rewards'){
@@ -28,7 +56,14 @@ const platform = (()=>{
                 const heading=el('h2',label+' ('+items.length+')');heading.style.margin='18px 0 8px';content.append(heading);
                 for(const r of items){const c=card(content,r.name+(r.owned?' ✓':''));info(c,r.description);if(r.type==='theme')c.append(themeMockup(r.name,r.value));if(r.owned){const state=el('p',r.equipped?'Equipped':'Owned','small muted');c.append(state);btn(c,r.equipped?'Unequip':'Equip',async()=>{const res=await request('/rewards/'+r.id+'/equip','POST');applyRewardState(res);notify(r.equipped?'Unequipped.':'Equipped.');await view(id);});}else{const b=btn(c,`Redeem · ${r.cost} XP`,async()=>{if(!window.confirm(`Spend ${r.cost} XP on ${r.name}?`))return;const res=await request('/rewards/'+r.id+'/redeem','POST');applyRewardState(res);notify('Reward unlocked!');await view(id);});if(d.xp<r.cost){b.disabled=true;info(c,'You need more XP for this reward.');}}if(r.type==='theme'){const active=previewing===r.value;const pb=btn(c,active?'Previewing…':'Preview',async()=>{if(getThemePreview()===r.value){stopThemePreview();}else{startThemePreview(r.value,r.name);}await view(id);});if(active)pb.disabled=true;}}
             }
-                } else if(id==='premium'){
+            const gd=await request('/gifts');
+            const giftsHeading=el('h2','Gifts ('+gd.gifts.length+')');giftsHeading.style.margin='18px 0 8px';content.append(giftsHeading);
+            content.append(el('p','Collectible gifts are part of Rewards. Spend XP on a gift for yourself or a friend.','muted small'));
+            const ghead=card(content,'Your gift collection');info(ghead,`${gd.xp} XP available · ${gd.sentCount} gifts sent`);
+            if(!gd.received.length)info(ghead,'No gifts yet. Open the gift shop to buy one for yourself or send one to a friend.');
+            else{const mine=el('div',undefined,'gifts-grid');for(const r of gd.received){const c=receivedGiftCard(gd,r,false);if(c)mine.append(c);}ghead.append(mine);}
+            btn(ghead,'Open gift shop',async()=>{go('gifts');});
+        } else if(id==='premium'){
             const d=await request('/premium'),t=await request('/tutor');const m=d.membership||{};const price=Number(d.priceToman||189000).toLocaleString('en-US');
             const plan=el('div',undefined,'premium-card');plan.append(el('div','PREMIUM','tag'));plan.append(el('h2','Learnio Premium'));
             const p=el('div',undefined,'premium-price');p.textContent=price+' toman';plan.append(p);
@@ -80,15 +115,52 @@ const platform = (()=>{
         } else if(id==='gifts'){
             const d=await request('/gifts');
             const head=card(content,'Your gifts');info(head,`${d.xp} XP available · ${d.sentCount} gifts sent`);info(head,'Gift prices use XP. Every gift animates in your collection.');
-            const artFor=g=>{const wrap=el('span',undefined,'gift-emoji gift-svg');if(g.art)wrap.innerHTML=g.art;else wrap.textContent=g.emoji;return wrap;};
-            if(!d.received.length)info(head,'No gifts yet. Ask a classmate to send you one, or buy one for yourself in the gift shop.');
             const mine=el('div',undefined,'gifts-grid');
-            for(const r of d.received){const g=d.gifts.find(x=>x.id===r.giftId);if(!g)continue;const c=el('div',undefined,'gift-card');const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(artFor(g));c.append(art);c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));info(c,`${currentUser&&r.senderId===currentUser.id?'From you':'From '+r.senderName} · ${r.createdAt}`);if(r.message)c.append(el('p',r.message,'gift-message'));mine.append(c);}
-            if(d.received.length)head.append(mine);
+            for(const r of d.received){const c=receivedGiftCard(d,r,true,async entryId=>{const res=await request('/gifts/received/'+encodeURIComponent(entryId)+'/feature','POST');updateXp(res.xp);notify('Profile showcase updated.');await view(id);});if(c)mine.append(c);}
+            if(!d.received.length)info(head,'No gifts yet. Ask a classmate to send you one, or buy one for yourself in the gift shop.');
+            else head.append(mine);
             const catalog=card(content,'Gift shop');info(catalog,'Choose a gift. Send it to another learner by email, or buy it for yourself.');
-            const grid=el('div',undefined,'gifts-grid');
-            for(const g of d.gifts){const c=el('div',undefined,'gift-card');const art=el('div',undefined,'gift-art anim-'+g.animation);art.append(artFor(g));c.append(art);c.append(el('h3',g.name));c.append(el('div',g.franchise,'gift-franchise'));info(c,g.description);c.append(el('div',g.priceXp+' XP','gift-price'));const email=field(c,'Recipient email','email');const msg=field(c,'Message (optional)','text');msg.required=false;msg.maxLength=140;const updateXp=res=>{if(currentUser){currentUser.xp=res.xp;const xpEl=document.getElementById('xp');if(xpEl)xpEl.textContent=Number(res.xp||0).toLocaleString()+' XP';}};const send=async(to,text,label)=>{if(!window.confirm(`${label} ${g.name} for ${g.priceXp} XP?`))return;const res=await request('/gifts/'+g.id+'/send','POST',{email:to,message:text});updateXp(res);notify(label==='Buy'?'Gift added to your collection.':'Gift sent!');await view(id);};const b=btn(c,'Send gift',()=>send(email.value.trim(),msg.value.trim(),'Send'));const self=btn(c,'Buy for myself',()=>send(currentUser.email,msg.value.trim(),'Buy'));if(d.xp<g.priceXp){b.disabled=true;self.disabled=true;info(c,'You need more XP for this gift.');}grid.append(c);}
-            catalog.append(grid);
+            const filters=el('div',undefined,'gift-filters');
+            const cat=field(filters,'Category','select');for(const c of ['All categories',...(d.categories||[])]){const o=el('option',c);o.value=c;cat.append(o);}cat.required=false;
+            const search=field(filters,'Search gift or franchise','text');search.required=false;search.placeholder='Search…';
+            catalog.append(filters);
+            const list=el('div');catalog.append(list);
+            const render=()=>{list.replaceChildren();const q=search.value.trim().toLowerCase();let count=0;
+                for(const category of (d.categories||[])){
+                    if(cat.value!=='All categories'&&cat.value!==category)continue;
+                    const inCat=d.gifts.filter(g=>g.category===category&&(!q||g.name.toLowerCase().includes(q)||g.franchise.toLowerCase().includes(q)));
+                    if(!inCat.length)continue;count+=inCat.length;
+                    const catHead=el('h2',category+' ('+inCat.length+')');catHead.style.margin='18px 0 8px';list.append(catHead);
+                    for(const fr of [...new Set(inCat.map(g=>g.franchise))]){
+                        const items=inCat.filter(g=>g.franchise===fr);
+                        const frHead=el('h3',fr+' ('+items.length+')');frHead.style.margin='14px 0 8px';list.append(frHead);
+                        const grid=el('div',undefined,'gifts-grid');for(const g of items)grid.append(sendGiftCard(d,g,id));list.append(grid);
+                    }
+                }
+                if(!count)list.append(el('p','No gifts match your search.','muted'));
+            };
+            cat.addEventListener('change',render);search.addEventListener('input',render);render();
+        } else if(id==='profile'){
+            const [p,rw,gd]=await Promise.all([request('/profile'),request('/rewards'),request('/gifts')]);
+            const u=p.user,t=p.tutor;
+            const hero=el('div',undefined,'profile-hero');
+            const av=el('div',(u.name||'L').trim().charAt(0).toUpperCase()||'L','profile-avatar');hero.append(av);
+            const meta=el('div');meta.append(el('h2',u.name));info(meta,`${u.email} · ${u.role.charAt(0).toUpperCase()+u.role.slice(1)}`);info(meta,`${Number(u.xp||0).toLocaleString()} XP · Level ${u.level||1}`);if(rw.activeTitle)meta.append(el('div','Title: '+rw.activeTitle,'title-badge'));hero.append(meta);content.append(hero);
+            btn(hero,'Edit name and settings',async()=>{go('settings');});
+            if(u.role==='student'){const tutorCard=card(content,'Become a Tutor');info(tutorCard,`${Number(t.priceToman||50000).toLocaleString()} toman one-time upgrade from Student to Tutor.`);info(tutorCard,t.latestRequest&&t.latestRequest.status==='pending'?'Your Tutor request is waiting for administrator approval.':'Buy a Tutor role from the Premium page.');btn(tutorCard,'Open Premium and Tutor page',async()=>{go('premium');});}
+            const titles=card(content,'Profile title');const ownedTitles=rw.rewards.filter(x=>x.type==='title'&&x.owned);
+            info(titles,'Equip a title you own. It appears next to your name in the top bar and on your profile.');
+            if(!ownedTitles.length)info(titles,'You do not own any titles yet. Buy titles in the Rewards shop.');
+            for(const r of ownedTitles){const row=el('div',undefined,'profile-title-row');row.append(el('strong',r.name));btn(row,r.equipped?'Unequip':'Equip',async()=>{const res=await request('/rewards/'+r.id+'/equip','POST');applyRewardState(res);notify(r.equipped?'Title removed.':'Title equipped.');await view(id);});titles.append(row);}
+            btn(titles,'Open Rewards shop',async()=>{go('rewards');});
+            const showcase=card(content,'Gift showcase');info(showcase,'Choose up to 6 gifts from your collection to show on your profile.');
+            const shown=gd.received.filter(x=>x.featured);const shownGrid=el('div',undefined,'gifts-grid');
+            for(const r of shown){const c=receivedGiftCard(gd,r,false);if(c)shownGrid.append(c);}
+            if(shown.length)showcase.append(shownGrid);else info(showcase,'No gifts are shown on your profile yet.');
+            const collection=card(content,'My gift collection');info(collection,`${gd.received.length} gifts collected · ${gd.xp} XP available`);
+            if(!gd.received.length)info(collection,'No gifts yet. Open the Gifts shop to buy one for yourself or receive one from a friend.');
+            else{const grid=el('div',undefined,'gifts-grid');for(const r of gd.received){const c=receivedGiftCard(gd,r,true,async entryId=>{const res=await request('/gifts/received/'+encodeURIComponent(entryId)+'/feature','POST');updateXp(res.xp);notify('Profile showcase updated.');await view(id);});if(c)grid.append(c);}collection.append(grid);}
+            btn(collection,'Open Gifts shop',async()=>{go('gifts');});
         } else if(id==='assignments'){
             const join=card(content,'Join a classroom');const code=field(join,'Enrollment code');btn(join,'Join',async()=>{await request('/classrooms/join','POST',{code:code.value.trim()});notify('Classroom joined.');await view(id);});
             const d=await request('/assignments');if(!d.assignments.length)info(content,'No assignments yet.');for(const a of d.assignments){const c=card(content,a.title);info(c,`${a.classroom} · Due ${new Date(a.due_at).toLocaleString()} · Best score ${a.bestScore??'—'}`);info(c,a.description);if(a.feedback)info(c,'Instructor feedback: '+a.feedback);const code=field(c,'Python solution','textarea',a.starter_code||'');code.className='code';btn(c,'Submit assignment',async()=>{const r=await request('/assignments/'+encodeURIComponent(a.id)+'/submit','POST',{code:code.value});notify(`${r.status}: ${r.score}%`);await view(id);});}
