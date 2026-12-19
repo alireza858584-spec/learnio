@@ -343,11 +343,21 @@ const demoAccounts = [
 for (const account of demoAccounts) {
     const email = account.email.toLowerCase();
     const hash = bcrypt.hashSync(account.password, 12);
-    const existing = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+    const existing = db.prepare('SELECT id, password_hash, name, role FROM users WHERE email=?').get(email);
     if (existing) {
-        db.prepare("UPDATE users SET name=?, password_hash=?, role=?, account_status='active', email_verified_at=COALESCE(email_verified_at,CURRENT_TIMESTAMP) WHERE id=?")
-            .run(account.name, hash, account.role, existing.id);
-        db.prepare('DELETE FROM sessions WHERE user_id=?').run(existing.id);
+        const passwordChanged = !bcrypt.compareSync(account.password, existing.password_hash);
+        const profileChanged = existing.name !== account.name || existing.role !== account.role;
+        if (passwordChanged || profileChanged) {
+            db.prepare("UPDATE users SET name=?, password_hash=?, role=?, account_status='active', email_verified_at=COALESCE(email_verified_at,CURRENT_TIMESTAMP) WHERE id=?")
+                .run(account.name, hash, account.role, existing.id);
+            // Only drop sessions when the password actually changed, so server restarts/auto-stop do not log users out.
+            if (passwordChanged) {
+                db.prepare('DELETE FROM sessions WHERE user_id=?').run(existing.id);
+            }
+        } else {
+            db.prepare("UPDATE users SET account_status='active', email_verified_at=COALESCE(email_verified_at,CURRENT_TIMESTAMP) WHERE id=?")
+                .run(existing.id);
+        }
     } else {
         db.prepare("INSERT INTO users(id,name,email,password_hash,role,account_status,email_verified_at) VALUES (?,?,?,?,?,'active',CURRENT_TIMESTAMP)")
             .run(randomUUID(), account.name, email, hash, account.role);

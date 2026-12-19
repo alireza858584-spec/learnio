@@ -277,5 +277,5 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     // Spending XP keeps the level (it is based on lifetime XP).
     const spend=await call('/api/platform/rewards/title-explorer/redeem',{cookie:leveler.cookie,method:'POST'});assert.equal(spend.status,200,JSON.stringify(spend.data));assert.equal(spend.data.level,2);
     assert.equal((await call('/api/auth/logout',{cookie:student.cookie,method:'POST'})).status,200);assert.equal((await call('/api/auth/me',{cookie:student.cookie})).status,401);
-    assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,6);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
+    assert.equal(db.pragma('integrity_check',{simple:true}),'ok');const backup=path.join(dir,'backup.db');await db.backup(backup);const restored=new Database(backup,{readonly:true});try{assert.equal(restored.prepare('SELECT COUNT(*) n FROM users').get().n,8);assert.equal(restored.pragma('integrity_check',{simple:true}),'ok');}finally{restored.close();}
 });
