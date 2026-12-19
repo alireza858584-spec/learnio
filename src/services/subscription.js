@@ -41,7 +41,7 @@ function requestSubscription(db, userId, days = 30, now = Date.now()) {
 }
 
 function listSubscriptionRequests(db) {
-    return db.prepare(`SELECT r.id,r.status,r.price_toman,r.created_at,r.resolved_at,u.id AS user_id,u.name,u.email
+    return db.prepare(`SELECT r.id,r.status,r.price_toman,r.days,r.created_at,r.resolved_at,u.id AS user_id,u.name,u.email
         FROM subscription_requests r JOIN users u ON u.id=r.user_id
         ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END, r.created_at DESC, r.rowid DESC LIMIT 100`).all();
 }
