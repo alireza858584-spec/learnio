@@ -333,4 +333,25 @@ require('./seedLessonCode').seedLessonCode(db);
 require('./seedProjects').seedProjects(db);
 require('./translationsFa').seedTranslations(db);
 
+// Auto-seed demo accounts (idempotent) so Admin/Tutor always exist, even on fresh DBs.
+const bcrypt = require('bcryptjs');
+const { randomUUID } = require('node:crypto');
+const demoAccounts = [
+    { name: 'Learnio Admin', email: 'admin@learnio.demo', password: process.env.DEMO_ADMIN_PASSWORD || 'Admin@Learnio2026', role: 'admin' },
+    { name: 'Learnio Tutor', email: 'tutor@learnio.demo', password: process.env.DEMO_TUTOR_PASSWORD || 'Tutor@Learnio2026', role: 'instructor' }
+];
+for (const account of demoAccounts) {
+    const email = account.email.toLowerCase();
+    const hash = bcrypt.hashSync(account.password, 12);
+    const existing = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+    if (existing) {
+        db.prepare("UPDATE users SET name=?, password_hash=?, role=?, account_status='active', email_verified_at=COALESCE(email_verified_at,CURRENT_TIMESTAMP) WHERE id=?")
+            .run(account.name, hash, account.role, existing.id);
+        db.prepare('DELETE FROM sessions WHERE user_id=?').run(existing.id);
+    } else {
+        db.prepare("INSERT INTO users(id,name,email,password_hash,role,account_status,email_verified_at) VALUES (?,?,?,?,?,'active',CURRENT_TIMESTAMP)")
+            .run(randomUUID(), account.name, email, hash, account.role);
+    }
+}
+
 module.exports = db;
