@@ -207,6 +207,39 @@ const platform = (()=>{
                 for(const r of d.leaderboard){const row=el('div',undefined,'profile-title-row');row.append(el('strong','#'+r.rank+' '+r.name));row.append(el('span',`Level ${r.level} · ${r.lifetimeXp.toLocaleString()} XP lifetime${r.activeTitle?' · '+r.activeTitle:''}`,'muted small'));if(r.id===currentUser.id)row.style.fontWeight='bold';btn(row,'View profile',async()=>{go('profile',{userId:r.id});});table.append(row);}
             };
             scopeSel.addEventListener('change',load);await load();
+        } else if(id==='support'){
+            const isAdmin=currentUser.role==='admin';
+            if(isAdmin){
+                const d=await request('/admin/support-tickets');
+                if(!d.tickets.length)info(content,'No support tickets.');
+                for(const t of d.tickets){
+                    const c=card(content,`${t.name} · ${t.email}`);
+                    info(c,`${t.category} · ${t.status} · ${t.created_at} UTC`);
+                    info(c,t.subject);
+                    const msg=el('p',t.message,'muted small');c.append(msg);
+                    if(t.admin_reply)info(c,'Reply: '+t.admin_reply);
+                    if(t.status==='open'){
+                        const reply=field(c,'Reply','textarea');
+                        const action=select(c,'Action',['none','close','premium','tutor'],'none');
+                        btn(c,'Send reply',async()=>{if(!reply.value.trim())return;await request('/admin/support-tickets/'+t.id+'/reply','POST',{reply:reply.value.trim(),action:action.value});notify('Reply sent.');await view(id);});
+                    }
+                }
+            } else {
+                const form=card(content,'New support ticket');
+                const subject=field(form,'Subject');
+                const category=select(form,'Category',['general','premium','tutor','technical'],'general');
+                const message=field(form,'Message','textarea');
+                btn(form,'Send ticket',async()=>{if(!subject.value.trim()||!message.value.trim())return;await request('/support/tickets','POST',{subject:subject.value.trim(),category:category.value,message:message.value.trim()});notify('Ticket sent.');subject.value='';message.value='';await view(id);});
+                const d=await request('/support/tickets');
+                const listCard=card(content,'Your tickets ('+d.tickets.length+')');
+                if(!d.tickets.length)info(listCard,'No tickets yet.');
+                for(const t of d.tickets){
+                    const c=card(listCard,t.subject);
+                    info(c,`${t.category} · ${t.status} · ${t.created_at} UTC`);
+                    const msg=el('p',t.message,'muted small');c.append(msg);
+                    if(t.admin_reply)info(c,'Admin reply: '+t.admin_reply);
+                }
+            }
         } else if(id==='assignments'){
             const join=card(content,'Join a classroom');const code=field(join,'Enrollment code');btn(join,'Join',async()=>{await request('/classrooms/join','POST',{code:code.value.trim()});notify('Classroom joined.');await view(id);});
             const d=await request('/assignments');if(!d.assignments.length)info(content,'No assignments yet.');for(const a of d.assignments){const c=card(content,a.title);info(c,`${a.classroom} · Due ${new Date(a.due_at).toLocaleString()} · Best score ${a.bestScore??'—'}`);info(c,a.description);if(a.feedback)info(c,'Instructor feedback: '+a.feedback);const code=field(c,'Python solution','textarea',a.starter_code||'');code.className='code';btn(c,'Submit assignment',async()=>{const r=await request('/assignments/'+encodeURIComponent(a.id)+'/submit','POST',{code:code.value});notify(`${r.status}: ${r.score}%`);await view(id);});}

@@ -275,6 +275,7 @@ body.session-checking::before {
 <button data-page="courses">Explore courses</button>
 <button data-page="friends">Friends</button>
 <button data-page="leaderboard">Leaderboard</button>
+<button data-page="support">Support</button>
 <button data-page="projects">Projects</button>
 <button id="aiNav" data-page="ai">AI Tutor</button>
 <button data-page="premium">Premium</button>
@@ -477,6 +478,7 @@ body.session-checking::before {
 <section class="page" id="profile"><div class="tag">PROFILE</div><h1>Profile</h1><p class="sub">Show your title and favorite gifts on your profile.</p><div id="profileContent"></div></section>
 <section class="page" id="friends"><div class="tag">FRIENDS</div><h1>Friends</h1><p class="sub">Connect with other learners, send requests, and see each other's profiles.</p><div id="friendsContent"></div></section>
 <section class="page" id="leaderboard"><div class="tag">LEADERBOARD</div><h1>Leaderboard</h1><p class="sub">Top learners by lifetime XP.</p><div id="leaderboardContent"></div></section>
+<section class="page" id="support"><div class="tag">SUPPORT</div><h1>Support</h1><p class="sub">Send a request to the administrator. Premium activation, role change, or any question.</p><div id="supportContent"></div></section>
 
 <section class="page" id="assignments"><h1>Assignments</h1><div id="assignmentsContent"></div></section><section class="page" id="admin"><h1>Administration</h1><div id="adminContent"></div></section><section class="page" id="notifications"><h1>Notifications</h1><div id="notificationsContent"></div></section><section class="page" id="settings"><h1>Profile and settings</h1><div id="settingsContent"></div></section><section class="page" id="instructor"><h1>Instructor dashboard</h1><div id="instructorContent"></div></section>
 </main></div>
@@ -686,11 +688,10 @@ function renderAuthenticatedApp(user) {
     const canTeach =
         user.role === 'instructor';
 
-    document.getElementById('instructorNav').hidden = !canTeach;
-    document.getElementById('aiNav').hidden = user.role === 'admin';
-    document.getElementById('adminNav').hidden = user.role !== 'admin';
-    document.getElementById('assignmentsNav').hidden = user.role !== 'student';
-    for(const page of ['projects','achievements','exercise','rewards']) document.querySelector(`[data-page="${page}"]`).hidden=user.role!=='student';
+    const navIds = ['instructorNav','aiNav','adminNav','assignmentsNav'];
+    const navValues = [!canTeach, user.role === 'admin', user.role !== 'admin', user.role !== 'student'];
+    navIds.forEach((id, i) => { const el = document.getElementById(id); if (el) el.hidden = navValues[i]; });
+    for(const page of ['projects','achievements','exercise','rewards']) { const b = document.querySelector(`[data-page="${page}"]`); if (b) b.hidden = user.role !== 'student'; }
     applyTheme(user.active_theme, user.active_title);
 
     const requestedPage = window.location.hash.slice(1);
@@ -1089,7 +1090,7 @@ function go(id, options = {}) {
     if (id === 'ai') void refreshAiMembership();
     if (id === 'courses') loadCourses();
     if (id === 'exercise') loadExercise(options.exerciseId || 'exercise-add-numbers');
-    if (['projects','achievements','instructor','admin','assignments','notifications','settings','rewards','premium','gifts','profile','friends','leaderboard'].includes(id)) platform.view(id);
+    if (['projects','achievements','instructor','admin','assignments','notifications','settings','rewards','premium','gifts','profile','friends','leaderboard','support'].includes(id)) platform.view(id);
 
     document.querySelectorAll('.nav button[data-page], .topbar-icons [data-page]').forEach(button => {
         const active=button.dataset.page===id;

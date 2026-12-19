@@ -106,6 +106,24 @@ const migrations = [
         );
         CREATE INDEX friendships_requester ON friendships(requester_id, status);
         CREATE INDEX friendships_addressee ON friendships(addressee_id, status);
+    `);}},
+    {version:12,up(db){db.exec(`
+        CREATE TABLE support_tickets (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            subject TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'general' CHECK(category IN ('general','premium','tutor','technical')),
+            message TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed')),
+            admin_reply TEXT,
+            replied_at TEXT,
+            replied_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+            action_taken TEXT NOT NULL DEFAULT 'none' CHECK(action_taken IN ('none','premium','tutor')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX support_tickets_user ON support_tickets(user_id, created_at);
+        CREATE INDEX support_tickets_status ON support_tickets(status, created_at);
     `);}}
 ];
 function migrate(db) {

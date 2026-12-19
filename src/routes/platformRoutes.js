@@ -275,6 +275,51 @@ router.get('/users/:id/profile',(req,res)=>{
     res.json({user,levels:{progress:levelProgress(Number(user.lifetime_xp)||0),boost:activeBoost(db,req.params.id)},tutor,gifts,achievements,ownedTitles});
 });
 
+// Support tickets
+router.get('/support/tickets',(req,res)=>{
+    const rows=db.prepare('SELECT id,subject,category,message,status,admin_reply,replied_at,action_taken,created_at,updated_at FROM support_tickets WHERE user_id=? ORDER BY created_at DESC LIMIT 100').all(req.user.id);
+    res.json({tickets:rows});
+});
+router.post('/support/tickets',rateLimit({windowMs:60000,limit:10,keyGenerator:req=>req.user.id}),(req,res)=>{
+    const p=parse(z.object({subject:text(120),category:z.enum(['general','premium','tutor','technical']).default('general'),message:text(4000)}),req,res);if(!p)return;
+    const id=randomUUID();
+    db.prepare('INSERT INTO support_tickets(id,user_id,subject,category,message) VALUES (?,?,?,?,?)').run(id,req.user.id,p.subject,p.category,p.message);
+    notify(req.user.id,'Support ticket created.');
+    res.status(201).json({id});
+});
+router.get('/support/tickets/:id',(req,res)=>{
+    const t=db.prepare('SELECT id,subject,category,message,status,admin_reply,replied_at,action_taken,created_at,updated_at FROM support_tickets WHERE id=? AND user_id=?').get(req.params.id,req.user.id);
+    if(!t)return notFound(res);
+    res.json({ticket:t});
+});
+router.get('/admin/support-tickets',admin,(req,res)=>{
+    const rows=db.prepare(`SELECT s.id,s.subject,s.category,s.message,s.status,s.admin_reply,s.replied_at,s.action_taken,s.created_at,s.updated_at,u.id AS user_id,u.name,u.email,u.role FROM support_tickets s JOIN users u ON u.id=s.user_id ORDER BY s.created_at DESC LIMIT 200`).all();
+    res.json({tickets:rows});
+});
+router.post('/admin/support-tickets/:id/reply',admin,(req,res)=>{
+    const p=parse(z.object({reply:text(4000),action:z.enum(['none','close','premium','tutor']).default('none')}),req,res);if(!p)return;
+    const ticket=db.prepare('SELECT * FROM support_tickets WHERE id=?').get(req.params.id);if(!ticket)return notFound(res);
+    if(ticket.status==='closed' && p.action!=='none') return res.status(409).json({error:'Ticket is already closed.'});
+    const now=new Date().toISOString();
+    db.transaction(()=>{
+        db.prepare('UPDATE support_tickets SET admin_reply=?,replied_at=?,replied_by=?,action_taken=?,status=?,updated_at=? WHERE id=?').run(p.reply,now,req.user.id,p.action==='none'?ticket.action_taken:p.action,p.action==='close'||p.action==='premium'||p.action==='tutor'?'closed':'open',now,ticket.id);
+        if(p.action==='premium'){
+            db.prepare("INSERT INTO entitlements(user_id,feature,expires_at) VALUES (?,'advanced_ai',?) ON CONFLICT(user_id,feature) DO UPDATE SET expires_at=excluded.expires_at").run(ticket.user_id,Date.now()+30*86400000);
+            audit(req.user.id,'support.premium_activated',ticket.user_id);
+            notify(ticket.user_id,'Premium activated via support ticket.');
+        }
+        if(p.action==='tutor'){
+            db.prepare('UPDATE users SET role=? WHERE id=?').run('instructor',ticket.user_id);
+            db.prepare('DELETE FROM sessions WHERE user_id=?').run(ticket.user_id);
+            audit(req.user.id,'support.tutor_activated',ticket.user_id);
+            notify(ticket.user_id,'Your role was changed to Tutor via support ticket. Sign in again.');
+        }
+        notify(ticket.user_id,'Support ticket reply: '+p.reply.slice(0,80));
+        audit(req.user.id,'support.reply',ticket.id);
+    })();
+    res.json({ok:true});
+});
+
 router.use((err,req,res,next)=>{
     const messages={
         learnio_duplicate_classroom:'A classroom with this name already exists.',
