@@ -90,6 +90,23 @@ const platform = (()=>{
                 btn(plan,'Buy Premium',async()=>{if(!window.confirm(`Send a Premium subscription request for ${price} toman?`))return;await request('/premium/request','POST',{});notify('Purchase request sent.');await view(id);});
             }
             content.append(plan);
+            const plan2=el('div',undefined,'premium-card');plan2.append(el('div','PREMIUM','tag'));plan2.append(el('h2','Learnio Premium — 3 months'));
+            const p2=el('div',undefined,'premium-price');p2.textContent='550,000 toman';plan2.append(p2);
+            info(plan2,'Subscription length: 90 days');
+            info(plan2,'Card number for payment: 5859831181410316');
+            const list2=el('ul',undefined,'premium-features');for(const f of ['Full access to AI Tutor','Up to 100 AI replies per day','Programming answers from your AI tutor'])list2.append(el('li',f));plan2.append(list2);
+            const status2=el('p',undefined,'premium-status');
+            if(m.plan==='premium'){
+                status2.textContent='Your Premium subscription is active'+(m.expiresAt?' until '+new Date(m.expiresAt).toLocaleString():'')+'.';
+                plan2.append(status2);
+            } else if(d.latestRequest&&d.latestRequest.status==='pending'){
+                status2.textContent='Your purchase request is registered and waiting for administrator approval.';
+                plan2.append(status2);
+            } else {
+                if(d.latestRequest&&d.latestRequest.status==='rejected')info(plan2,'Your previous request was rejected. You can send a new request.');
+                btn(plan2,'Buy Premium (3 months)',async()=>{if(!window.confirm('Send a Premium subscription request for 550,000 toman?'))return;await request('/premium/request','POST',{days:90});notify('Purchase request sent.');await view(id);});
+            }
+            content.append(plan2);
             const how=card(content,'How activation works');
             info(how,'1. Press Buy Premium to register your request.');
             info(how,'2. An administrator contacts you to arrange payment.');
@@ -224,7 +241,8 @@ const platform = (()=>{
                     if(t.status==='open'){
                         const reply=field(c,'Reply','textarea');
                         const action=select(c,'Action',['none','close','premium','tutor'],'none');
-                        btn(c,'Send reply',async()=>{if(!reply.value.trim())return;await request('/admin/support-tickets/'+t.id+'/reply','POST',{reply:reply.value.trim(),action:action.value});notify('Reply sent.');await view(id);});
+                        const days=select(c,'Premium duration (days)',['30','90'],'30');
+                        btn(c,'Send reply',async()=>{if(!reply.value.trim())return;await request('/admin/support-tickets/'+t.id+'/reply','POST',{reply:reply.value.trim(),action:action.value,days:Number(days.value)});notify('Reply sent.');await view(id);});
                     }
                 }
             } else {

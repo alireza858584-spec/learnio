@@ -137,7 +137,9 @@ router.put('/admin/users/:id/entitlements',admin,(req,res)=>{
 router.get('/membership',(req,res)=>res.json(getMembership(db,req.user.id)));
 router.get('/premium',(req,res)=>res.json({...getSubscriptionState(db,req.user.id),membership:getMembership(db,req.user.id)}));
 router.post('/premium/request',rateLimit({windowMs:60000,limit:5,keyGenerator:req=>req.user.id}),(req,res,next)=>{
-    try{const result=requestSubscription(db,req.user.id);res.status(result.created?201:200).json({...result,status:result.request.status});}
+    const days=Number(req.body&&req.body.days)||30;
+    if(![30,90].includes(days))return res.status(400).json({error:'Invalid plan.'});
+    try{const result=requestSubscription(db,req.user.id,days);res.status(result.created?201:200).json({...result,status:result.request.status});}
     catch(error){if(error.status&&[404,409].includes(error.status))return res.status(error.status).json({error:error.message,code:error.code});next(error);}
 });
 router.get('/admin/subscription-requests',admin,(req,res)=>res.json({requests:listSubscriptionRequests(db)}));
@@ -281,7 +283,7 @@ router.get('/support/tickets',(req,res)=>{
     res.json({tickets:rows});
 });
 router.post('/support/tickets',rateLimit({windowMs:60000,limit:10,keyGenerator:req=>req.user.id}),(req,res)=>{
-    const p=parse(z.object({subject:text(120),category:z.enum(['general','premium','tutor','technical']).default('general'),message:text(4000),receiptName:z.string().trim().max(200).optional(),receiptData:z.string().max(3000000).optional()}),req,res);if(!p)return;
+    const p=parse(z.object({subject:text(120),category:z.enum(['general','premium','tutor','technical']).default('general'),message:text(4000),receiptName:z.string().trim().max(200).nullable().optional(),receiptData:z.string().max(3000000).nullable().optional()}),req,res);if(!p)return;
     const id=randomUUID();
     db.prepare('INSERT INTO support_tickets(id,user_id,subject,category,message,receipt_name,receipt_data) VALUES (?,?,?,?,?,?,?)').run(id,req.user.id,p.subject,p.category,p.message,p.receiptName||null,p.receiptData||null);
     notify(req.user.id,'Support ticket created.');
@@ -297,14 +299,15 @@ router.get('/admin/support-tickets',admin,(req,res)=>{
     res.json({tickets:rows});
 });
 router.post('/admin/support-tickets/:id/reply',admin,(req,res)=>{
-    const p=parse(z.object({reply:text(4000),action:z.enum(['none','close','premium','tutor']).default('none')}),req,res);if(!p)return;
+    const p=parse(z.object({reply:text(4000),action:z.enum(['none','close','premium','tutor']).default('none'),days:z.number().int().refine(v=>v===30||v===90).optional()}),req,res);if(!p)return;
     const ticket=db.prepare('SELECT * FROM support_tickets WHERE id=?').get(req.params.id);if(!ticket)return notFound(res);
     if(ticket.status==='closed' && p.action!=='none') return res.status(409).json({error:'Ticket is already closed.'});
     const now=new Date().toISOString();
     db.transaction(()=>{
         db.prepare('UPDATE support_tickets SET admin_reply=?,replied_at=?,replied_by=?,action_taken=?,status=?,updated_at=? WHERE id=?').run(p.reply,now,req.user.id,p.action==='none'?ticket.action_taken:p.action,p.action==='close'||p.action==='premium'||p.action==='tutor'?'closed':'open',now,ticket.id);
         if(p.action==='premium'){
-            db.prepare("INSERT INTO entitlements(user_id,feature,expires_at) VALUES (?,'advanced_ai',?) ON CONFLICT(user_id,feature) DO UPDATE SET expires_at=excluded.expires_at").run(ticket.user_id,Date.now()+30*86400000);
+            const days=p.days||30;
+            db.prepare("INSERT INTO entitlements(user_id,feature,expires_at) VALUES (?,'advanced_ai',?) ON CONFLICT(user_id,feature) DO UPDATE SET expires_at=excluded.expires_at").run(ticket.user_id,Date.now()+days*86400000);
             audit(req.user.id,'support.premium_activated',ticket.user_id);
             notify(ticket.user_id,'Premium activated via support ticket.');
         }

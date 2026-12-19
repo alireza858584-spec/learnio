@@ -128,6 +128,9 @@ const migrations = [
     {version:13,up(db){db.exec(`
         ALTER TABLE support_tickets ADD COLUMN receipt_name TEXT;
         ALTER TABLE support_tickets ADD COLUMN receipt_data TEXT;
+    `);}},
+    {version:14,up(db){db.exec(`
+        ALTER TABLE subscription_requests ADD COLUMN days INTEGER NOT NULL DEFAULT 30;
     `);}}
 ];
 function migrate(db) {
