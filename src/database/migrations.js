@@ -124,6 +124,10 @@ const migrations = [
         );
         CREATE INDEX support_tickets_user ON support_tickets(user_id, created_at);
         CREATE INDEX support_tickets_status ON support_tickets(status, created_at);
+    `);}},
+    {version:13,up(db){db.exec(`
+        ALTER TABLE support_tickets ADD COLUMN receipt_name TEXT;
+        ALTER TABLE support_tickets ADD COLUMN receipt_data TEXT;
     `);}}
 ];
 function migrate(db) {

@@ -74,6 +74,7 @@ const platform = (()=>{
             const plan=el('div',undefined,'premium-card');plan.append(el('div','PREMIUM','tag'));plan.append(el('h2','Learnio Premium'));
             const p=el('div',undefined,'premium-price');p.textContent=price+' toman';plan.append(p);
             info(plan,`Subscription length: ${d.days||30} days`);
+            info(plan,'Card number for payment: 5859831181410316');
             const list=el('ul',undefined,'premium-features');for(const f of ['Full access to AI Tutor','Up to 100 AI replies per day','Programming answers from your AI tutor'])list.append(el('li',f));plan.append(list);
             const status=el('p',undefined,'premium-status');
             if(m.plan==='premium'){
@@ -97,6 +98,7 @@ const platform = (()=>{
             const tutor=el('div',undefined,'premium-card');tutor.append(el('div','TUTOR ROLE','tag'));tutor.append(el('h2','Become a Tutor'));
             const tp=el('div',undefined,'premium-price');tp.textContent=tutorPrice+' toman';tutor.append(tp);
             info(tutor,'One-time payment that changes your role from Student to Tutor (instructor). Tutors can create classrooms and teach courses.');
+            info(tutor,'Card number for payment: 5859831181410316');
             const tstatus=el('p',undefined,'premium-status');
             if(t.role!=='student'){
                 tstatus.textContent='Your role is already '+t.role.charAt(0).toUpperCase()+t.role.slice(1)+'.';
@@ -217,6 +219,7 @@ const platform = (()=>{
                     info(c,`${t.category} · ${t.status} · ${t.created_at} UTC`);
                     info(c,t.subject);
                     const msg=el('p',t.message,'muted small');c.append(msg);
+                    if(t.receipt_data){const img=el('img');img.src=t.receipt_data;img.alt=t.receipt_name||'receipt';img.style.maxWidth='100%';img.style.maxHeight='240px';img.style.borderRadius='8px';img.style.margin='8px 0';c.append(img);}
                     if(t.admin_reply)info(c,'Reply: '+t.admin_reply);
                     if(t.status==='open'){
                         const reply=field(c,'Reply','textarea');
@@ -229,7 +232,10 @@ const platform = (()=>{
                 const subject=field(form,'Subject');
                 const category=select(form,'Category',['general','premium','tutor','technical'],'general');
                 const message=field(form,'Message','textarea');
-                btn(form,'Send ticket',async()=>{if(!subject.value.trim()||!message.value.trim())return;await request('/support/tickets','POST',{subject:subject.value.trim(),category:category.value,message:message.value.trim()});notify('Ticket sent.');subject.value='';message.value='';await view(id);});
+                const receiptLabel=el('label','Receipt image (optional)');receiptLabel.style.display='block';receiptLabel.style.margin='8px 0';
+                const receiptInput=el('input');receiptInput.type='file';receiptInput.accept='image/*';receiptInput.style.display='block';receiptLabel.append(receiptInput);form.append(receiptLabel);
+                btn(form,'Send ticket',async()=>{if(!subject.value.trim()||!message.value.trim())return;let receiptName=null,receiptData=null;if(receiptInput.files&&receiptInput.files[0]){const f=receiptInput.files[0];receiptName=f.name;receiptData=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);});}
+                await request('/support/tickets','POST',{subject:subject.value.trim(),category:category.value,message:message.value.trim(),receiptName,receiptData});notify('Ticket sent.');subject.value='';message.value='';receiptInput.value='';await view(id);});
                 const d=await request('/support/tickets');
                 const listCard=card(content,'Your tickets ('+d.tickets.length+')');
                 if(!d.tickets.length)info(listCard,'No tickets yet.');
@@ -237,6 +243,7 @@ const platform = (()=>{
                     const c=card(listCard,t.subject);
                     info(c,`${t.category} · ${t.status} · ${t.created_at} UTC`);
                     const msg=el('p',t.message,'muted small');c.append(msg);
+                    if(t.receipt_data){const img=el('img');img.src=t.receipt_data;img.alt=t.receipt_name||'receipt';img.style.maxWidth='100%';img.style.maxHeight='200px';img.style.borderRadius='8px';img.style.margin='8px 0';c.append(img);}
                     if(t.admin_reply)info(c,'Admin reply: '+t.admin_reply);
                 }
             }

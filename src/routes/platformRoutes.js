@@ -277,23 +277,23 @@ router.get('/users/:id/profile',(req,res)=>{
 
 // Support tickets
 router.get('/support/tickets',(req,res)=>{
-    const rows=db.prepare('SELECT id,subject,category,message,status,admin_reply,replied_at,action_taken,created_at,updated_at FROM support_tickets WHERE user_id=? ORDER BY created_at DESC LIMIT 100').all(req.user.id);
+    const rows=db.prepare('SELECT id,subject,category,message,status,admin_reply,replied_at,action_taken,receipt_name,receipt_data,created_at,updated_at FROM support_tickets WHERE user_id=? ORDER BY created_at DESC LIMIT 100').all(req.user.id);
     res.json({tickets:rows});
 });
 router.post('/support/tickets',rateLimit({windowMs:60000,limit:10,keyGenerator:req=>req.user.id}),(req,res)=>{
-    const p=parse(z.object({subject:text(120),category:z.enum(['general','premium','tutor','technical']).default('general'),message:text(4000)}),req,res);if(!p)return;
+    const p=parse(z.object({subject:text(120),category:z.enum(['general','premium','tutor','technical']).default('general'),message:text(4000),receiptName:z.string().trim().max(200).optional(),receiptData:z.string().max(3000000).optional()}),req,res);if(!p)return;
     const id=randomUUID();
-    db.prepare('INSERT INTO support_tickets(id,user_id,subject,category,message) VALUES (?,?,?,?,?)').run(id,req.user.id,p.subject,p.category,p.message);
+    db.prepare('INSERT INTO support_tickets(id,user_id,subject,category,message,receipt_name,receipt_data) VALUES (?,?,?,?,?,?,?)').run(id,req.user.id,p.subject,p.category,p.message,p.receiptName||null,p.receiptData||null);
     notify(req.user.id,'Support ticket created.');
     res.status(201).json({id});
 });
 router.get('/support/tickets/:id',(req,res)=>{
-    const t=db.prepare('SELECT id,subject,category,message,status,admin_reply,replied_at,action_taken,created_at,updated_at FROM support_tickets WHERE id=? AND user_id=?').get(req.params.id,req.user.id);
+    const t=db.prepare('SELECT id,subject,category,message,status,admin_reply,replied_at,action_taken,receipt_name,receipt_data,created_at,updated_at FROM support_tickets WHERE id=? AND user_id=?').get(req.params.id,req.user.id);
     if(!t)return notFound(res);
     res.json({ticket:t});
 });
 router.get('/admin/support-tickets',admin,(req,res)=>{
-    const rows=db.prepare(`SELECT s.id,s.subject,s.category,s.message,s.status,s.admin_reply,s.replied_at,s.action_taken,s.created_at,s.updated_at,u.id AS user_id,u.name,u.email,u.role FROM support_tickets s JOIN users u ON u.id=s.user_id ORDER BY s.created_at DESC LIMIT 200`).all();
+    const rows=db.prepare(`SELECT s.id,s.subject,s.category,s.message,s.status,s.admin_reply,s.replied_at,s.action_taken,s.receipt_name,s.receipt_data,s.created_at,s.updated_at,u.id AS user_id,u.name,u.email,u.role FROM support_tickets s JOIN users u ON u.id=s.user_id ORDER BY s.created_at DESC LIMIT 200`).all();
     res.json({tickets:rows});
 });
 router.post('/admin/support-tickets/:id/reply',admin,(req,res)=>{
