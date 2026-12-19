@@ -276,7 +276,7 @@ body.session-checking::before {
 <button data-page="friends">Friends</button>
 <button data-page="leaderboard">Leaderboard</button>
 <button data-page="projects">Projects</button>
-<button data-page="ai">AI Tutor</button>
+<button id="aiNav" data-page="ai">AI Tutor</button>
 <button data-page="premium">Premium</button>
 <button data-page="gifts">Gifts</button>
 <button id="instructorNav" data-page="instructor" hidden>Instructor panel</button>
@@ -684,10 +684,10 @@ function renderAuthenticatedApp(user) {
         `Level ${Number(user.level || 1)}`;
 
     const canTeach =
-        user.role === 'instructor' ||
-        user.role === 'admin';
+        user.role === 'instructor';
 
     document.getElementById('instructorNav').hidden = !canTeach;
+    document.getElementById('aiNav').hidden = user.role === 'admin';
     document.getElementById('adminNav').hidden = user.role !== 'admin';
     document.getElementById('assignmentsNav').hidden = user.role !== 'student';
     for(const page of ['projects','achievements','exercise','rewards']) document.querySelector(`[data-page="${page}"]`).hidden=user.role!=='student';
@@ -1048,12 +1048,12 @@ async function loadDashboard() {
 
 function go(id, options = {}) {
     if (submissionInProgress) {notify('Wait for the current code execution to finish.');return;}
-    if ((id==='admin' && currentUser?.role!=='admin') || (['assignments','projects','achievements','exercise','rewards'].includes(id) && currentUser?.role!=='student')) {notify('Permission denied.');return;}
+    if ((id==='admin' && currentUser?.role!=='admin') || (id==='ai' && currentUser?.role==='admin') || (['assignments','projects','achievements','exercise','rewards'].includes(id) && currentUser?.role!=='student')) {notify('Permission denied.');return;}
     if (
         id === 'instructor' &&
         (
             !currentUser ||
-            !['instructor', 'admin'].includes(currentUser.role)
+            currentUser.role !== 'instructor'
         )
     ) {
         notify('This area is available to instructors only.');
