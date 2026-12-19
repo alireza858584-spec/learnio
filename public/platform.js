@@ -156,6 +156,12 @@ const platform = (()=>{
             const hero=el('div',undefined,'profile-hero');
             const av=el('div',(u.name||'L').trim().charAt(0).toUpperCase()||'L','profile-avatar');hero.append(av);
             const meta=el('div');meta.append(el('h2',u.name));info(meta,`${u.email} · ${u.role.charAt(0).toUpperCase()+u.role.slice(1)}`);info(meta,`${Number(u.xp||0).toLocaleString()} XP · Level ${u.level||1}`);if(rw.activeTitle)meta.append(el('div','Title: '+rw.activeTitle,'title-badge'));hero.append(meta);content.append(hero);
+            if(targetId){
+                if(p.ownedTitles && p.ownedTitles.length){const tc=card(content,'Titles');for(const t of p.ownedTitles)tc.append(el('div',t,'title-badge'));}
+                else {const tc=card(content,'Titles');info(tc,'No titles owned.');}
+                const ac=card(content,'Achievements');const unlocked=(p.achievements||[]).filter(a=>a.unlocked);if(!unlocked.length)info(ac,'No achievements unlocked yet.');else for(const a of unlocked){const row=el('div',undefined,'profile-title-row');row.append(el('strong',a.title));info(row,a.description);ac.append(row);}
+                if(p.gifts && p.gifts.length){const gc=card(content,'Featured gifts');const grid=el('div',undefined,'gifts-grid');for(const r of p.gifts){const c=el('div',undefined,'gift-card');const art=el('div',undefined,'gift-art');if(r.gift&&r.gift.bg)art.style.background=r.gift.bg;c.append(art);c.append(el('h3',r.gift?r.gift.name:r.giftId));if(r.gift&&r.gift.franchise)c.append(el('div',r.gift.franchise,'gift-franchise'));info(c,`From ${r.senderName} · ${r.createdAt}`);if(r.message)c.append(el('p',r.message,'gift-message'));grid.append(c);}gc.append(grid);}
+            }
             if(!targetId){btn(hero,'Edit name and settings',async()=>{go('settings');});}
             if(!targetId && u.role==='student'){const tutorCard=card(content,'Become a Tutor');info(tutorCard,`${Number(t.priceToman||50000).toLocaleString()} toman one-time upgrade from Student to Tutor.`);info(tutorCard,t.latestRequest&&t.latestRequest.status==='pending'?'Your Tutor request is waiting for administrator approval.':'Buy a Tutor role from the Premium page.');btn(tutorCard,'Open Premium and Tutor page',async()=>{go('premium');});}
             if(!targetId){

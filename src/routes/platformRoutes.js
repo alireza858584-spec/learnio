@@ -11,7 +11,7 @@ const {reviewSubmission}=require('../services/instructorAiReview');
 const {listRewards,redeemReward,equipReward}=require('../services/rewards');
 const {getSubscriptionState,requestSubscription,listSubscriptionRequests,resolveSubscriptionRequest}=require('../services/subscription');
 const {getTutorState,requestTutorUpgrade,listTutorRequests,resolveTutorRequest}=require('../services/tutorUpgrade');
-const {giftState,sendGift,toggleFeaturedGift}=require('../services/gifts');
+const {giftState,sendGift,toggleFeaturedGift,findGift}=require('../services/gifts');
 const {levelProgress,activeBoost,rewardTable}=require('../services/levels');
 const router = express.Router();
 router.use(authenticate);
@@ -267,8 +267,12 @@ router.get('/users/:id/profile',(req,res)=>{
     if(!user)return notFound(res);
     const tutor=getTutorState(db,req.params.id);
     const featured=db.prepare(`SELECT ug.id,ug.gift_id,ug.sender_id,ug.recipient_id,ug.message,ug.created_at,u.name AS senderName FROM user_gifts ug JOIN users u ON u.id=ug.sender_id WHERE ug.recipient_id=? AND ug.id IN (SELECT gift_entry_id FROM profile_gifts WHERE user_id=?) ORDER BY ug.created_at DESC LIMIT 6`).all(req.params.id,req.params.id);
-    const gifts=featured.map(r=>({id:r.id,giftId:r.gift_id,senderId:r.sender_id,senderName:r.senderName,recipientId:r.recipient_id,message:r.message,createdAt:r.created_at,featured:true}));
-    res.json({user,levels:{progress:levelProgress(Number(user.lifetime_xp)||0),boost:activeBoost(db,req.params.id)},tutor,gifts});
+    const gifts=featured.map(r=>{const g=findGift(r.gift_id);return {id:r.id,giftId:r.gift_id,senderId:r.sender_id,senderName:r.senderName,recipientId:r.recipient_id,message:r.message,createdAt:r.created_at,featured:true,gift:g?{name:g.name,franchise:g.franchise,animation:g.animation,bg:g.bg,priceXp:g.priceXp}:{name:r.gift_id}};});
+    let achievements=[];
+    try{achievements=syncAchievements(db,req.params.id).achievements;}catch(e){}
+    let ownedTitles=[];
+    try{ownedTitles=listRewards(db,req.params.id).rewards.filter(r=>r.owned && r.type==='title').map(r=>r.name);}catch(e){}
+    res.json({user,levels:{progress:levelProgress(Number(user.lifetime_xp)||0),boost:activeBoost(db,req.params.id)},tutor,gifts,achievements,ownedTitles});
 });
 
 router.use((err,req,res,next)=>{
