@@ -251,7 +251,7 @@ router.delete('/friends/:id',(req,res)=>{
 });
 router.get('/leaderboard',(req,res)=>{
     const scope=req.query.scope==='friends'?'friends':'global';
-    const limit=Math.min(100,Math.max(1,Number(req.query.limit)||50));
+    const limit=Math.min(100,Math.max(1,Number(req.query.limit)||10));
     let rows;
     if(scope==='friends'){
         const ids=[req.user.id].concat(db.prepare(`SELECT CASE WHEN requester_id=? THEN addressee_id ELSE requester_id END AS fid FROM friendships WHERE (requester_id=? OR addressee_id=?) AND status='accepted'`).all(req.user.id,req.user.id,req.user.id).map(r=>r.fid));

@@ -1124,7 +1124,11 @@ window.addEventListener('hashchange', () => {
     const target = document.getElementById(requestedPage);
 
     if (target && target.classList.contains('page')) {
-        go(requestedPage, { updateUrl: false });
+        const opts = { updateUrl: false };
+        if (requestedPage === 'profile' && window.__profileTargetId) {
+            opts.userId = window.__profileTargetId;
+        }
+        go(requestedPage, opts);
     }
 });
 

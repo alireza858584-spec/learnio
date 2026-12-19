@@ -156,8 +156,9 @@ const platform = (()=>{
             const hero=el('div',undefined,'profile-hero');
             const av=el('div',(u.name||'L').trim().charAt(0).toUpperCase()||'L','profile-avatar');hero.append(av);
             const meta=el('div');meta.append(el('h2',u.name));info(meta,`${u.email} · ${u.role.charAt(0).toUpperCase()+u.role.slice(1)}`);info(meta,`${Number(u.xp||0).toLocaleString()} XP · Level ${u.level||1}`);if(rw.activeTitle)meta.append(el('div','Title: '+rw.activeTitle,'title-badge'));hero.append(meta);content.append(hero);
-            btn(hero,'Edit name and settings',async()=>{go('settings');});
-            if(u.role==='student'){const tutorCard=card(content,'Become a Tutor');info(tutorCard,`${Number(t.priceToman||50000).toLocaleString()} toman one-time upgrade from Student to Tutor.`);info(tutorCard,t.latestRequest&&t.latestRequest.status==='pending'?'Your Tutor request is waiting for administrator approval.':'Buy a Tutor role from the Premium page.');btn(tutorCard,'Open Premium and Tutor page',async()=>{go('premium');});}
+            if(!targetId){btn(hero,'Edit name and settings',async()=>{go('settings');});}
+            if(!targetId && u.role==='student'){const tutorCard=card(content,'Become a Tutor');info(tutorCard,`${Number(t.priceToman||50000).toLocaleString()} toman one-time upgrade from Student to Tutor.`);info(tutorCard,t.latestRequest&&t.latestRequest.status==='pending'?'Your Tutor request is waiting for administrator approval.':'Buy a Tutor role from the Premium page.');btn(tutorCard,'Open Premium and Tutor page',async()=>{go('premium');});}
+            if(!targetId){
             const titles=card(content,'Profile title');const ownedTitles=rw.rewards.filter(x=>x.type==='title'&&x.owned);
             info(titles,'Equip a title you own. It appears next to your name in the top bar and on your profile.');
             if(!ownedTitles.length)info(titles,'You do not own any titles yet. Buy titles in the Rewards shop.');
@@ -171,6 +172,7 @@ const platform = (()=>{
             if(!gd.received.length)info(collection,'No gifts yet. Open the Gifts shop to buy one for yourself or receive one from a friend.');
             else{const grid=el('div',undefined,'gifts-grid');for(const r of gd.received){const c=receivedGiftCard(gd,r,true,async entryId=>{const res=await request('/gifts/received/'+encodeURIComponent(entryId)+'/feature','POST');updateXp(res.xp);notify('Profile showcase updated.');await view(id);});if(c)grid.append(c);}collection.append(grid);}
             btn(collection,'Open Gifts shop',async()=>{go('gifts');});
+            }
         } else if(id==='friends'){
             const d=await request('/friends');
             const searchCard=card(content,'Find a friend');
@@ -193,7 +195,7 @@ const platform = (()=>{
             const head=card(content,'Leaderboard');head.append(scopeSel);
             const table=el('div');content.append(table);
             const load=async()=>{table.replaceChildren(el('p','Loading…','muted'));
-                const d=await request('/leaderboard?scope='+scopeSel.value);
+                const d=await request('/leaderboard?scope='+scopeSel.value+'&limit=10');
                 table.replaceChildren();
                 if(!d.leaderboard.length){info(table,'No entries.');return;}
                 for(const r of d.leaderboard){const row=el('div',undefined,'profile-title-row');row.append(el('strong','#'+r.rank+' '+r.name));row.append(el('span',`Level ${r.level} · ${r.lifetimeXp.toLocaleString()} XP lifetime${r.activeTitle?' · '+r.activeTitle:''}`,'muted small'));if(r.id===currentUser.id)row.style.fontWeight='bold';btn(row,'View profile',async()=>{go('profile',{userId:r.id});});table.append(row);}
