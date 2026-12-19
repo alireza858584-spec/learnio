@@ -52,7 +52,7 @@ app.use(helmet({
     }
 }));
 
-app.use(express.json({ limit: '30kb' }));
+app.use(express.json({ limit: '5mb' }));
 app.use(cookieParser());
 app.use('/api', (req,res,next)=>{
     res.set('Cache-Control','no-store');
