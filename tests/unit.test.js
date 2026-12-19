@@ -188,60 +188,6 @@ test('Ollama is the only engine, regardless of legacy provider settings', t=>{
 });
 
 
-// Execute the real inline chat functions with an isolated DOM and fetch stub.
-function aiChatFixture(overrides = {}) {
-    const vm = require('node:vm');
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-    const start = html.indexOf('function buildAiChatPayload(');
-    const end = html.indexOf('// Save each learner', start);
-    assert.ok(start >= 0 && end > start);
-    const editor = { value: 'def add_numbers(a, b):\n    return a - b', dataset: {loadedExerciseId:'exercise-add-numbers'} };
-    const input = {value:'Review my current exercise code.', focus(){}};
-    const messages = {children:[], appendChild(x){this.children.push(x);}};
-    const button = {disabled:false,textContent:'Send'};
-    const checkbox = {checked:true};
-    const calls=[], notices=[];
-    const ctx = vm.createContext({
-        currentUser:{id:'student'}, exerciseDetails:{id:'exercise-add-numbers'},
-        exerciseOwnerUserId:'student', activeExerciseId:'exercise-add-numbers', exerciseLoadPromise:null,
-        activeCourse:null, activeLessonIndex:-1, aiHistoryLoadedFor:'student',
-        loadAIHistory:async()=>{}, notify:msg=>notices.push(msg),
-        document:{getElementById:id=>({code:editor,question:input,messages,includeCurrentCode:checkbox}[id]),querySelector:()=>button,createElement:()=>({style:{}})},
-        fetch:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return {ok:true,json:async()=>({answer:'Use addition.'})};},
-        ...overrides
-    });
-    vm.runInContext(html.slice(start,end),ctx);
-    return {ctx,editor,input,messages,checkbox,calls,notices,ask:()=>vm.runInContext('askAI()',ctx)};
-}
-
-test('AI chat attaches actual Practice Lab code without a selected course or lesson',async()=>{
-    const f=aiChatFixture(); await f.ask();
-    assert.deepEqual(f.calls,[{url:'/api/ai/chat',body:{message:'Review my current exercise code.',context:{exerciseId:'exercise-add-numbers'},code:f.editor.value}}]);
-    assert.ok(f.messages.children.some(x=>x.textContent==='Exercise code attached: exercise-add-numbers'));
-});
-
-test('AI chat uses the loaded exercise rather than stale lesson context',async()=>{
-    const f=aiChatFixture({activeCourse:{id:'other-course',isEnrolled:true,lessons:[{id:'other-lesson',exercises:[]}]},activeLessonIndex:0});await f.ask();
-    assert.deepEqual(f.calls[0].body.context,{exerciseId:'exercise-add-numbers'});
-    assert.equal(f.calls[0].body.code,f.editor.value);
-});
-
-test('AI chat never attaches editor code without explicit consent',async()=>{
-    const f=aiChatFixture();f.checkbox.checked=false;await f.ask();
-    assert.deepEqual(f.calls[0].body,{message:'Review my current exercise code.',context:{}});
-});
-
-test('AI chat blocks missing, stale, loading, empty or oversized exercise code',async()=>{
-    const cases=[{exerciseDetails:null},{exerciseOwnerUserId:'other'},{activeExerciseId:'other'},{exerciseLoadPromise:Promise.resolve()}];
-    const fixtures=cases.map(x=>aiChatFixture(x));
-    const stale=aiChatFixture();stale.editor.dataset.loadedExerciseId='other';fixtures.push(stale);
-    const empty=aiChatFixture();empty.editor.value='   ';fixtures.push(empty);
-    const oversized=aiChatFixture();oversized.editor.value='x'.repeat(12001);fixtures.push(oversized);
-    for(const f of fixtures){await f.ask();assert.equal(f.calls.length,0);assert.equal(f.notices.length,1);assert.equal(f.input.value,'Review my current exercise code.');}
-});
-
 
 test('streaks retain historical seven-day milestone after current streak ends',()=>{
     const {streaks}=require('../src/services/learningAchievements');
@@ -271,14 +217,14 @@ test('AI Tutor membership UI disables Free and enables active Premium with quota
     const vm=require('node:vm');const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/index.html'),'utf8');
     const start=html.indexOf('let aiMembershipRequest=0;'),end=html.indexOf('async function loadAIHistory()',start);
     assert.ok(start>=0&&end>start);
-    const status={},input={},button={textContent:'Send'},checkbox={};
+    const status={},input={},button={textContent:'Send'};
     let membership={plan:'free',aiEnabled:false,remaining:0};
-    const ctx=vm.createContext({currentUser:{id:'student'},document:{getElementById:id=>({aiMembershipStatus:status,question:input,includeCurrentCode:checkbox}[id]),querySelector:()=>button},apiRequest:async()=>membership});
+    const ctx=vm.createContext({currentUser:{id:'student'},document:{getElementById:id=>({aiMembershipStatus:status,question:input}[id]),querySelector:()=>button},apiRequest:async()=>membership});
     vm.runInContext(html.slice(start,end),ctx);
     await vm.runInContext('refreshAiMembership()',ctx);
-    assert.equal(input.disabled,true);assert.equal(button.disabled,true);assert.equal(checkbox.disabled,true);assert.match(status.textContent,/Premium feature/);
+    assert.equal(input.disabled,true);assert.equal(button.disabled,true);assert.match(status.textContent,/Premium feature/);
     membership={plan:'premium',aiEnabled:true,remaining:100};await vm.runInContext('refreshAiMembership()',ctx);
-    assert.equal(input.disabled,false);assert.equal(button.disabled,false);assert.equal(checkbox.disabled,false);
+    assert.equal(input.disabled,false);assert.equal(button.disabled,false);
     membership.remaining=0;await vm.runInContext('refreshAiMembership()',ctx);assert.equal(button.disabled,true);assert.match(status.textContent,/limit reached/);
 });
 

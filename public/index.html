@@ -465,7 +465,7 @@ body.session-checking::before {
 
 <section class="page" id="projects"><h1>Projects</h1><div id="projectsContent"></div></section>
 
-<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Premium membership required.</p><p id="aiMembershipStatus" class="small muted" role="status">Checking membership…</p><div class="ai-lock-wrap" id="aiLockWrap"><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" disabled maxlength="4000" placeholder="Ask anything about programming..."><button class="btn" disabled data-learnio-action="ask-ai">Send</button></div><label class="small muted" style="display:block;margin-top:10px"><input type="checkbox" disabled id="includeCurrentCode"> Include my current exercise code with this question</label></div><div class="ai-lock-overlay" id="aiLockOverlay" role="region" aria-label="Premium lock" hidden><div class="ai-lock-box"><div class="ai-lock-icon" aria-hidden="true">🔒</div><h2>Buy a Premium account to use this section</h2><p class="muted">AI Tutor is available to Premium members only.</p><p class="premium-price-sm">189,000 toman</p><button class="btn" type="button" data-learnio-action="go-premium">Buy Premium</button></div></div></div><p class="small muted">When enabled, the current exercise code is sent to the AI provider along with your question.</p><p class="small muted">Powered by Learnio AI Tutor.</p></section>
+<section class="page" id="ai"><h1>AI Learning Assistant ✨</h1><p class="sub">Your personal coding companion. Premium membership required.</p><p id="aiMembershipStatus" class="small muted" role="status">Checking membership…</p><div class="ai-lock-wrap" id="aiLockWrap"><div class="card chat"><div class="messages" id="messages"><div class="bubble">Welcome to Learnio AI! Ask me anything about programming.</div></div><div class="chat-input"><input id="question" disabled maxlength="4000" placeholder="Ask anything about programming..."><button class="btn" disabled data-learnio-action="ask-ai">Send</button></div></div><div class="ai-lock-overlay" id="aiLockOverlay" role="region" aria-label="Premium lock" hidden><div class="ai-lock-box"><div class="ai-lock-icon" aria-hidden="true">🔒</div><h2>Buy a Premium account to use this section</h2><p class="muted">AI Tutor is available to Premium members only.</p><p class="premium-price-sm">189,000 toman</p><button class="btn" type="button" data-learnio-action="go-premium">Buy Premium</button></div></div></div><p class="small muted">Powered by Learnio AI Tutor.</p></section>
 
 <section class="page" id="achievements"><h1>Achievements</h1><div id="achievementsContent"></div></section>
 
@@ -2473,11 +2473,10 @@ async function refreshAiMembership() {
     const status=document.getElementById('aiMembershipStatus');
     const input=document.getElementById('question');
     const button=document.querySelector('[data-learnio-action="ask-ai"]');
-    const checkbox=document.getElementById('includeCurrentCode');
     const requestId=++aiMembershipRequest;
     const userId=currentUser?.id;
-    if(!status||!input||!button||!checkbox||!userId)return;
-    input.disabled=button.disabled=checkbox.disabled=true;
+    if(!status||!input||!button||!userId)return;
+    input.disabled=button.disabled=true;
     status.textContent='Checking membership…';
     try {
         const membership=await apiRequest('/api/platform/membership');
@@ -2485,7 +2484,7 @@ async function refreshAiMembership() {
         const locked=membership.aiEnabled!==true;
         const allowed=!locked&&membership.remaining>0;
         const busy=button.textContent==='Thinking...';
-        input.disabled=button.disabled=checkbox.disabled=!allowed||busy;
+        input.disabled=button.disabled=!allowed||busy;
         const wrap=document.getElementById('aiLockWrap');
         const overlay=document.getElementById('aiLockOverlay');
         if(wrap)wrap.classList.toggle('locked',locked);
@@ -2566,27 +2565,6 @@ async function loadAIHistory() {
 }
 
 function buildAiChatPayload(question) {
-    const includeCode = document.getElementById('includeCurrentCode')?.checked;
-    if (includeCode) {
-        const editor = document.getElementById('code');
-        const id = exerciseDetails?.id;
-        if (!currentUser || exerciseLoadPromise || !id ||
-            exerciseOwnerUserId !== currentUser.id ||
-            String(activeExerciseId) !== String(id) ||
-            !editor || String(editor.dataset.loadedExerciseId) !== String(id)) {
-            throw new Error('Open an exercise in Practice Lab and wait for it to load before attaching code.');
-        }
-        if (typeof editor.value !== 'string' || !editor.value.trim()) {
-            throw new Error('Enter your exercise code before attaching it.');
-        }
-        if (editor.value.length > 12000) {
-            throw new Error('Exercise code exceeds the AI limit of 12000 characters.');
-        }
-        // The backend resolves and authorizes the actual exercise and course.
-        // Do not reuse a stale course/lesson selection from another page.
-        return { message: question, context: { exerciseId: String(id) }, code: editor.value };
-    }
-
     const context = {};
 
     if (activeCourse && activeCourse.isEnrolled) {
