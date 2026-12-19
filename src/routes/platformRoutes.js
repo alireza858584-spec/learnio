@@ -135,7 +135,7 @@ router.put('/admin/users/:id/entitlements',admin,(req,res)=>{
     if(!db.prepare('SELECT 1 FROM users WHERE id=?').get(req.params.id))return notFound(res);
     db.transaction(()=>{db.prepare('INSERT INTO entitlements(user_id,feature,expires_at) VALUES (?,?,?) ON CONFLICT(user_id,feature) DO UPDATE SET expires_at=excluded.expires_at').run(req.params.id,p.feature,p.expiresAt);audit(req.user.id,'entitlement.updated',req.params.id);})();res.json({ok:true});
 });
-router.get('/membership',(req,res)=>res.json(getMembership(db,req.user.id)));
+router.get('/membership',(req,res)=>{res.set('Cache-Control','no-store, no-cache, must-revalidate, private');res.json(getMembership(db,req.user.id));});
 router.get('/premium',(req,res)=>res.json({...getSubscriptionState(db,req.user.id),membership:getMembership(db,req.user.id)}));
 router.post('/premium/request',rateLimit({windowMs:60000,limit:5,keyGenerator:req=>req.user.id}),(req,res,next)=>{
     const days=Number(req.body&&req.body.days)||30;

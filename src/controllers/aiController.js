@@ -337,6 +337,7 @@ async function chat(req, res) {
 }
 
 async function history(req, res) {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     try {
         const messages = db.prepare(`
             SELECT id, role, content, created_at

@@ -625,6 +625,11 @@ function showAuth(message = '', mode = 'login') {
     delete document.body.dataset.theme;
     clearExerciseState();
 
+    const chatMessages = document.getElementById('messages');
+    if (chatMessages) chatMessages.replaceChildren();
+    aiHistoryLoadedFor = null;
+    aiHistoryPromise = null;
+
     document.body.classList.remove('authenticated');
 
     document.getElementById('authScreen').style.display = 'flex';
@@ -641,7 +646,7 @@ function renderAuthenticatedApp(user) {
     }
 
     if (
-        currentUser &&
+        !currentUser ||
         currentUser.id !== user.id
     ) {
         clearExerciseState();
@@ -2479,7 +2484,7 @@ async function refreshAiMembership() {
     input.disabled=button.disabled=true;
     status.textContent='Checking membership…';
     try {
-        const membership=await apiRequest('/api/platform/membership');
+        const membership=await apiRequest('/api/platform/membership', { cache: 'no-store' });
         if(currentUser?.id!==userId||requestId!==aiMembershipRequest)return;
         const locked=membership.aiEnabled!==true;
         const allowed=!locked&&membership.remaining>0;
@@ -2510,7 +2515,8 @@ async function loadAIHistory() {
         try {
             const response = await fetch('/api/ai/history', {
                 method: 'GET',
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                cache: 'no-store'
             });
 
             const data = await response.json().catch(() => ({}));
