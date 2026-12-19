@@ -1,0 +1,9 @@
+node_modules
+data
+backups
+.env
+.git
+*.db
+*.db-shm
+*.db-wal
+npm-debug.log
