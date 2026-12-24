@@ -217,8 +217,6 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     assert.equal((await call('/api/platform/notifications/'+notifications.data.notifications[0].id+'/read',{cookie:other.cookie,method:'POST'})).status,404);
     assert.equal((await call('/api/platform/admin/users/'+student.id+'/entitlements',{cookie:admin.cookie,method:'PUT',body:{feature:'advanced_ai',expiresAt:Date.now()+3600000}})).status,200);
     assert.equal((await call('/api/platform/entitlements',{cookie:student.cookie})).data.features.length,1);
-    const token='a'.repeat(64);db.prepare('INSERT INTO account_tokens(hash,user_id,purpose,expires_at) VALUES (?,?,?,?)').run(createHash('sha256').update(token).digest('hex'),student.id,'verify',Date.now()+60000);
-    assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,200);assert.equal((await call('/api/auth/email/verify/confirm',{method:'POST',body:{token}})).status,400);
     const unavailable=await call('/api/ai/chat',{cookie:student.cookie,method:'POST',body:{message:'hello'}});assert.equal(unavailable.status,502);assert.equal(unavailable.data.code,'AI_PROVIDER_FAILURE');
     // Tutor role upgrade: 50,000 toman request, admin approve/reject, role changes to instructor.
     const t0=await call('/api/platform/tutor',{cookie:learner.cookie});assert.equal(t0.status,200);assert.equal(t0.data.priceToman,50000);assert.equal(t0.data.role,'student');assert.equal(t0.data.latestRequest,null);
@@ -254,14 +252,6 @@ test('real API, migrations, account permissions, grading questions, classrooms, 
     const unfeatured=await call('/api/platform/gifts/received/'+giftEntryId+'/feature',{cookie:student.cookie,method:'POST'});assert.equal(unfeatured.status,200);assert.equal(unfeatured.data.received[0].featured,0);
     const profileState=await call('/api/platform/profile',{cookie:student.cookie});assert.equal(profileState.status,200);assert.equal(profileState.data.user.id,student.id);assert.equal(profileState.data.tutor.role,'student');
     assert.equal(db.prepare('SELECT SUM(amount) n FROM xp_ledger WHERE user_id=?').get(learner.id).n,-180);
-    // Email verification: a 6-digit code is sent to the account email; wrong codes fail; the right code verifies.
-    const codeReq=await call('/api/auth/email/verify/request',{cookie:other.cookie,method:'POST',body:{}});
-    assert.equal(codeReq.status,200,JSON.stringify(codeReq.data));assert.match(codeReq.data.devCode,/^\d{6}$/);assert.equal(codeReq.data.sent,false);
-    const wrongCode=String((Number(codeReq.data.devCode)+1)%1000000).padStart(6,'0');
-    assert.equal((await call('/api/auth/email/verify/confirm-code',{cookie:other.cookie,method:'POST',body:{code:wrongCode}})).status,400);
-    const codeOk=await call('/api/auth/email/verify/confirm-code',{cookie:other.cookie,method:'POST',body:{code:codeReq.data.devCode}});
-    assert.equal(codeOk.status,200,JSON.stringify(codeOk.data));assert.equal(codeOk.data.verified,true);
-    assert.ok((await call('/api/auth/me',{cookie:other.cookie})).data.user.email_verified_at);
     // Level system: lifetime XP sets the level; each level-up grants a timed XP boost (2x for 1 hour at level 2).
     const leveler=await register('leveler');
     db.prepare('UPDATE users SET xp=299, lifetime_xp=299, level=1 WHERE id=?').run(leveler.id);

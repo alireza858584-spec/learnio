@@ -150,7 +150,7 @@ See PROJECT_FINAL_AUDIT.md and FINAL_RELEASE_REPORT.md for the verified status o
 
 ## Integrated development candidate
 
-See PROJECT_ROADMAP.md, TESTING.md, SECURITY.md and DEPLOYMENT.md for exact implementation status and remaining blockers. Existing accounts must sign in again after session migration. For the first admin, after registering an intended operator account, run `npm run admin:bootstrap -- "operator@example.com"` locally only if there is no existing admin. Existing admins can manage roles in the Admin panel. Account email features send a 6-digit verification code (and password reset links) through SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`), Resend (`RESEND_API_KEY`) or an HTTPS webhook. In local development, when no provider is configured, the code is shown on screen and written to the server log; production needs a real provider. Payments are deliberately disabled.
+See PROJECT_ROADMAP.md, TESTING.md, SECURITY.md and DEPLOYMENT.md for exact implementation status and remaining blockers. Existing accounts must sign in again after session migration. For the first admin, after registering an intended operator account, run `npm run admin:bootstrap -- "operator@example.com"` locally only if there is no existing admin. Existing admins can manage roles in the Admin panel. Password reset and email verification are not offered. Payments are deliberately disabled.
 
 Sample demo accounts (`node scripts/seed-demo-accounts.js`): Admin `admin@learnio.demo` / `Admin@Learnio2026`, Tutor `tutor@learnio.demo` / `Tutor@Learnio2026`. See `DEMO_ACCOUNTS.md` for a checklist of Admin and Tutor panel checks.
 

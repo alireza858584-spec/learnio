@@ -42,6 +42,10 @@
 - New Premium page (`#premium`) with 189,000 toman price and 30-day plan. Online payment is not connected: learners submit a purchase request, administrators approve or reject it in the Admin panel, and approval activates Premium for 30 days. Migration 7 adds `subscription_requests`. API: `GET /api/platform/premium`, `POST /api/platform/premium/request`, `GET /api/platform/admin/subscription-requests`, `POST /api/platform/admin/subscription-requests/:id/approve|reject`.
 - `npm test`: 30/30 pass. Browser visual verification was not performed.
 
+## Full Persian lesson coverage and simpler auth (2026-12-24)
+- Added Persian titles, descriptions and full lesson text for the remaining 21 intermediate/advanced lessons and 7 courses in `src/database/translationsFa.js`; all 44 lessons and 12 courses now have Persian content.
+- Removed forgot-password and email-verification endpoints and UI. Password change with the current password remains in Settings. Verification tables remain in the schema but are unused.
+
 ## Persian lessons, multi-language code runners, XP rewards and game-style UI (2026-12-18)
 - Migration 6: adds `lessons.title_fa`, `lessons.content_fa`, `courses.title_fa`, `courses.description_fa`, `users.active_theme`, `users.active_title` and the `user_rewards` table. Existing learner data is untouched.
 - Persian translations for all 23 built-in lessons and all 5 courses (`src/database/translationsFa.js`), seeded idempotently. Lesson reader has an English/فارسی toggle with RTL typography; course map also uses Persian titles when selected.

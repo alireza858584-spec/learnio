@@ -831,7 +831,7 @@ Current limitations and distinctions:
 - `API_DOCUMENTATION.md` — API endpoints, request formats, responses, and authentication.
 
 ## Integrated candidate additions (supersedes older descriptions where overlapping)
-- Auth: PATCH /api/auth/profile; POST /api/auth/password; POST /api/auth/password/reset/request and /confirm; POST /api/auth/email/verify/request and /confirm. Real email requires delivery configuration. Logout revokes the persisted session.
+- Auth: PATCH /api/auth/profile; POST /api/auth/password. Logout revokes the persisted session. Password reset and email verification are not offered.
 - Exercises: POST /api/exercises/:id/run runs only public cases, no graded attempt or XP. GET includes activity_type and question options (not private answer). Submit handles code/project and exact-text choice/output questions.
 - Courses: GET /api/courses accepts q, difficulty, language.
 - Platform prefix /api/platform: GET /learning, /projects, /notifications, /entitlements; POST /notifications/:id/read. Student POST /classrooms/join, GET /assignments, POST /assignments/:id/submit.

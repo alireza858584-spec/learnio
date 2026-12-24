@@ -260,7 +260,6 @@ body.session-checking::before {
         aria-live="polite"></p>
     </form>
 
-    <button class="btn secondary" id="forgotPassword" type="button">Forgot password?</button>
     <p class="small muted auth-footnote">
       Your session is protected with an HttpOnly cookie.
     </p>
@@ -770,13 +769,7 @@ async function submitAuth(event) {
 
         renderAuthenticatedApp(user);
 
-        notify(
-            isRegister
-                ? (data.verification && data.verification.devCode
-                    ? 'Account created. Verification code: ' + data.verification.devCode
-                    : 'Account created. Check your email for the verification code.')
-                : 'Signed in successfully.'
-        );
+        notify(isRegister ? 'Account created successfully.' : 'Signed in successfully.');
         if (isRegister) {
             go('settings');
         }
@@ -2732,20 +2725,7 @@ if (exerciseEditor && !exerciseEditor.dataset.draftListener) {
     });
 }
 // Restore the HttpOnly cookie session after every page load.
-const accountLink=window.location.hash.match(/^#account-(reset|verify)=([a-f0-9]{64})$/);
-if(accountLink){
-    history.replaceState(null,'',location.pathname+location.search);
-    showAuth('', 'login');
-    document.body.classList.remove('session-checking');
-    const panel=document.createElement('div');panel.className='card';
-    const title=document.createElement('h2');title.textContent=accountLink[1]==='reset'?'Reset password':'Verify email';panel.append(title);
-    const input=document.createElement('input');input.type='password';input.autocomplete='new-password';input.placeholder='New password (8+ characters)';input.setAttribute('aria-label','New password');
-    if(accountLink[1]==='reset')panel.append(input);
-    const button=document.createElement('button');button.className='btn';button.type='button';button.textContent='Confirm';panel.append(button);
-    const status=document.createElement('p');status.setAttribute('role','status');panel.append(status);
-    document.getElementById('authForm').before(panel);
-    button.addEventListener('click',async()=>{button.disabled=true;try{const reset=accountLink[1]==='reset';const payload={token:accountLink[2]};if(reset)payload.newPassword=input.value;const r=await apiRequest(reset?'/api/auth/password/reset/confirm':'/api/auth/email/verify/confirm',{method:'POST',body:JSON.stringify(payload)});input.value='';status.textContent=r.message;button.remove();input.remove();}catch(e){status.textContent=e.message;button.disabled=false;}});
-}else loadCurrentSession();
+loadCurrentSession();
 
 
 // Learnio CSP-compatible event handling.
@@ -2877,7 +2857,6 @@ document.getElementById('courseSearch').addEventListener('submit',e=>{e.preventD
 document.getElementById('lessonLangEn').addEventListener('click',()=>{lessonLanguage='en';try{localStorage.setItem('learnio-lesson-lang','en')}catch(_){}setLessonLangUi();if(activeCourse&&document.getElementById('lessonReader').classList.contains('active')&&activeLessonIndex>=0)openLesson(activeCourse.lessons[activeLessonIndex].id);else if(activeCourse)openCourse(activeCourse.id);});
 document.getElementById('lessonLangFa').addEventListener('click',()=>{lessonLanguage='fa';try{localStorage.setItem('learnio-lesson-lang','fa')}catch(_){}setLessonLangUi();if(activeCourse&&document.getElementById('lessonReader').classList.contains('active')&&activeLessonIndex>=0)openLesson(activeCourse.lessons[activeLessonIndex].id);else if(activeCourse)openCourse(activeCourse.id);});
 setLessonLangUi();
-document.getElementById('forgotPassword').addEventListener('click',async()=>{const email=document.getElementById('authEmail').value;try{const r=await apiRequest('/api/auth/password/reset/request',{method:'POST',body:JSON.stringify({email})});document.getElementById('authError').textContent=r.message;}catch(e){document.getElementById('authError').textContent=e.message;}});
 </script>
 
 </body>
