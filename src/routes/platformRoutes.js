@@ -57,12 +57,32 @@ router.get('/classrooms/:id',teacher,(req,res)=>{
 });
 router.post('/classrooms/:id/assignments',teacher,(req,res)=>{
     const c=classroom(req);if(!c)return notFound(res);
-    const p=parse(z.object({title:text(160),exerciseId:id,dueAt:z.string().datetime({offset:true})}),req,res);if(!p)return;
+    const customSchema=z.object({description:text(5000),functionName:z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),starterCode:z.string().max(20000).default(''),language:z.enum(['python','javascript']).default('python'),testCases:z.array(z.object({args:z.array(z.json()).max(20),expected:z.json(),hidden:z.boolean().default(false)})).min(1).max(25)});
+    const p=parse(z.object({title:text(160),dueAt:z.string().datetime({offset:true}),exerciseId:id.optional(),custom:customSchema.optional()}),req,res);if(!p)return;
+    if(!p.exerciseId===!p.custom)return res.status(400).json({error:'Provide either an exercise or custom assignment details.'});
     if(!Number.isFinite(Date.parse(p.dueAt))||Date.parse(p.dueAt)<=Date.now())return invalid(res);
-    const ex=db.prepare(`SELECT e.id,e.is_published,e.language,e.activity_type,e.course_id,c.is_published AS course_published FROM exercises e JOIN courses c ON c.id=e.course_id WHERE e.id=?`).get(p.exerciseId);if(!ex||ex.is_published!==1||ex.language!=='python'||!['code','project'].includes(ex.activity_type))return res.status(404).json({error:'Exercise not found or not published. Create an exercise first in one of your courses.'});let allowed=req.user.role==='admin'||ex.course_published===1;if(!allowed){const owner=db.prepare('SELECT 1 FROM course_owners WHERE course_id=? AND owner_id=?').get(ex.course_id,req.user.id);if(owner)allowed=true;}if(!allowed)return res.status(404).json({error:'Exercise not found or not published. Create an exercise first in one of your courses.'});
-    const assignmentId=randomUUID();db.transaction(()=>{db.prepare('INSERT INTO assignments(id,classroom_id,exercise_id,title,due_at) VALUES (?,?,?,?,?)').run(assignmentId,c.id,p.exerciseId,p.title,new Date(p.dueAt).toISOString());for(const member of db.prepare('SELECT student_id FROM classroom_members WHERE classroom_id=?').all(c.id))notify(member.student_id,'New assignment: '+p.title);})();res.status(201).json({id:assignmentId});
+    let exerciseId=p.exerciseId;
+    if(p.exerciseId){
+        const ex=db.prepare(`SELECT e.id,e.is_published,e.language,e.activity_type,e.course_id,c.is_published AS course_published FROM exercises e JOIN courses c ON c.id=e.course_id WHERE e.id=?`).get(p.exerciseId);if(!ex||ex.is_published!==1||ex.language!=='python'||!['code','project'].includes(ex.activity_type))return res.status(404).json({error:'Exercise not found or not published. Create an exercise first in one of your courses.'});let allowed=req.user.role==='admin'||ex.course_published===1;if(!allowed){const owner=db.prepare('SELECT 1 FROM course_owners WHERE course_id=? AND owner_id=?').get(ex.course_id,req.user.id);if(owner)allowed=true;}if(!allowed)return res.status(404).json({error:'Exercise not found or not published. Create an exercise first in one of your courses.'});
+    }
+    const assignmentId=randomUUID();
+    db.transaction(()=>{
+        if(p.custom){
+            const customCourseId='custom-course-'+req.user.id;
+            db.prepare(`INSERT OR IGNORE INTO courses(id,title,slug,description,difficulty,is_published) VALUES (?,?,?,?,?,0)`).run(customCourseId,'Custom assignments',('custom-'+req.user.id).toLowerCase(),'Private assignments created by the instructor.','beginner');
+            db.prepare('INSERT OR IGNORE INTO course_owners(course_id,owner_id) VALUES (?,?)').run(customCourseId,req.user.id);
+            exerciseId=randomUUID();
+            const exerciseTitle=(p.title+' · '+assignmentId.slice(0,8)).slice(0,160);
+            db.prepare(`INSERT INTO exercises(id,course_id,lesson_id,title,description,language,function_name,starter_code,xp_reward,is_published,activity_type) VALUES (?,?,NULL,?,?,?,?,?,0,0,'code')`).run(exerciseId,customCourseId,exerciseTitle,p.custom.description,p.custom.language,p.custom.functionName,p.custom.starterCode);
+            const stmt=db.prepare('INSERT INTO exercise_test_cases(id,exercise_id,input_json,expected_json,is_hidden,position) VALUES (?,?,?,?,?,?)');
+            p.custom.testCases.forEach((t,i)=>stmt.run(randomUUID(),exerciseId,JSON.stringify(t.args),JSON.stringify(t.expected),Number(Boolean(t.hidden)),i+1));
+        }
+        db.prepare('INSERT INTO assignments(id,classroom_id,exercise_id,title,due_at) VALUES (?,?,?,?,?)').run(assignmentId,c.id,exerciseId,p.title,new Date(p.dueAt).toISOString());
+        for(const member of db.prepare('SELECT student_id FROM classroom_members WHERE classroom_id=?').all(c.id))notify(member.student_id,'New assignment: '+p.title);
+    })();
+    res.status(201).json({id:assignmentId,exerciseId});
 });
-router.get('/assignments',student,(req,res)=>res.json({assignments:db.prepare(`SELECT a.id,a.title,a.due_at,c.title AS classroom,e.title AS exercise,e.description,e.starter_code,r.feedback,(SELECT MAX(score) FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=m.student_id AND s.status<>'running') bestScore FROM assignments a JOIN classroom_members m ON m.classroom_id=a.classroom_id JOIN classrooms c ON c.id=a.classroom_id JOIN exercises e ON e.id=a.exercise_id LEFT JOIN assignment_reviews r ON r.assignment_id=a.id AND r.student_id=m.student_id WHERE m.student_id=? ORDER BY a.due_at LIMIT 100`).all(req.user.id)}));
+router.get('/assignments',student,(req,res)=>res.json({assignments:db.prepare(`SELECT a.id,a.title,a.due_at,c.title AS classroom,e.title AS exercise,e.description,e.starter_code,e.language,r.feedback,(SELECT MAX(score) FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=m.student_id AND s.status<>'running') bestScore FROM assignments a JOIN classroom_members m ON m.classroom_id=a.classroom_id JOIN classrooms c ON c.id=a.classroom_id JOIN exercises e ON e.id=a.exercise_id LEFT JOIN assignment_reviews r ON r.assignment_id=a.id AND r.student_id=m.student_id WHERE m.student_id=? ORDER BY a.due_at LIMIT 100`).all(req.user.id)}));
 router.post('/assignments/:id/submit',student,rateLimit({windowMs:60000,limit:5,keyGenerator:req=>req.user.id}),async(req,res,next)=>{
     const p=parse(z.object({code:z.string().min(1).max(20000)}),req,res);if(!p)return;
     const a=db.prepare(`SELECT a.id AS assignment_id,a.due_at,e.* FROM assignments a JOIN classroom_members m ON m.classroom_id=a.classroom_id JOIN exercises e ON e.id=a.exercise_id WHERE a.id=? AND m.student_id=?`).get(req.params.id,req.user.id);if(!a)return notFound(res);
@@ -85,8 +105,8 @@ router.put('/classrooms/:id/assignments/:assignmentId/feedback',teacher,(req,res
     db.transaction(()=>{db.prepare(`INSERT INTO assignment_reviews(assignment_id,student_id,feedback) VALUES (?,?,?) ON CONFLICT(assignment_id,student_id) DO UPDATE SET feedback=excluded.feedback,updated_at=CURRENT_TIMESTAMP`).run(req.params.assignmentId,p.studentId,p.feedback);notify(p.studentId,'Your instructor provided assignment feedback.');})();res.json({ok:true});
 });
 function canEdit(user,courseId){return Boolean(db.prepare(`SELECT c.id FROM courses c LEFT JOIN course_owners o ON o.course_id=c.id WHERE c.id=? AND (?='admin' OR o.owner_id=?)`).get(courseId,user.role,user.id));}
-router.get('/author/courses',teacher,(req,res)=>res.json({courses:db.prepare(`SELECT c.* FROM courses c LEFT JOIN course_owners o ON o.course_id=c.id WHERE ?='admin' OR o.owner_id=? ORDER BY c.title LIMIT 100`).all(req.user.role,req.user.id)}));
-router.get('/author/exercises',teacher,(req,res)=>res.json({exercises:db.prepare(`SELECT e.id,e.title,c.title AS course_title FROM exercises e JOIN courses c ON c.id=e.course_id LEFT JOIN course_owners o ON o.course_id=c.id WHERE e.is_published=1 AND e.language='python' AND e.activity_type IN ('code','project') AND (?='admin' OR o.owner_id=?) ORDER BY c.title,e.title LIMIT 500`).all(req.user.role,req.user.id)}));
+router.get('/author/courses',teacher,(req,res)=>res.json({courses:db.prepare(`SELECT c.* FROM courses c LEFT JOIN course_owners o ON o.course_id=c.id WHERE (?='admin' OR o.owner_id=?) AND c.id NOT LIKE 'custom-course-%' ORDER BY c.title LIMIT 100`).all(req.user.role,req.user.id)}));
+router.get('/author/exercises',teacher,(req,res)=>res.json({exercises:db.prepare(`SELECT DISTINCT e.id,e.title,c.title AS course_title FROM exercises e JOIN courses c ON c.id=e.course_id WHERE e.is_published=1 AND e.language='python' AND e.activity_type IN ('code','project') ORDER BY c.title,e.title LIMIT 500`).all()}));
 router.post('/author/courses',teacher,(req,res)=>{
     const p=parse(z.object({title:text(160),description:text(4000),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),difficulty:z.enum(['beginner','intermediate','advanced'])}),req,res);if(!p)return;const courseId=randomUUID();
     if(db.prepare('SELECT 1 FROM courses WHERE slug=?').get(p.slug))return res.status(409).json({error:'Course slug exists.'});
@@ -118,11 +138,22 @@ router.post('/author/courses/:id/questions',teacher,(req,res)=>{
 });
 router.get('/admin/overview',admin,(req,res)=>{
     const count=table=>db.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n;
-    res.json({users:count('users'),courses:count('courses'),classrooms:count('classrooms'),submissions:count('exercise_submissions'),aiUsage:db.prepare('SELECT COALESCE(SUM(prompt_tokens),0) promptTokens,COALESCE(SUM(completion_tokens),0) completionTokens FROM ai_usage').get(),audit:db.prepare('SELECT action,target_id,created_at FROM audit_events ORDER BY id DESC LIMIT 50').all()});
+    const roleRows=db.prepare('SELECT role,COUNT(*) n FROM users GROUP BY role').all();const usersByRole={student:0,instructor:0,admin:0};for(const r of roleRows)usersByRole[r.role]=r.n;
+    const disabledUsers=db.prepare("SELECT COUNT(*) n FROM users WHERE account_status='disabled'").get().n;
+    const pendingPremium=db.prepare("SELECT COUNT(*) n FROM subscription_requests WHERE status='pending'").get().n;
+    const pendingTutor=db.prepare("SELECT COUNT(*) n FROM tutor_requests WHERE status='pending'").get().n;
+    const openTickets=db.prepare("SELECT COUNT(*) n FROM support_tickets WHERE status='open'").get().n;
+    const recentUsers=db.prepare('SELECT id,name,email,role,account_status,created_at FROM users ORDER BY created_at DESC, id DESC LIMIT 8').all();
+    res.json({users:count('users'),courses:count('courses'),classrooms:count('classrooms'),submissions:count('exercise_submissions'),assignmentSubmissions:count('assignment_submissions'),usersByRole,disabledUsers,pendingPremium,pendingTutor,openTickets,recentUsers,aiUsage:db.prepare('SELECT COALESCE(SUM(prompt_tokens),0) promptTokens,COALESCE(SUM(completion_tokens),0) completionTokens FROM ai_usage').get(),audit:db.prepare('SELECT action,target_id,created_at FROM audit_events ORDER BY id DESC LIMIT 50').all()});
 });
 router.get('/admin/users',admin,(req,res)=>{
     const offset=Number(req.query.offset||0);if(!Number.isSafeInteger(offset)||offset<0)return invalid(res);
-    res.json({users:db.prepare('SELECT id,name,email,role,account_status FROM users ORDER BY created_at,id LIMIT 50 OFFSET ?').all(offset)});
+    const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,100):'';
+    const pattern='%'+q.replace(/[\\%_]/g,c=>'\\'+c)+'%';
+    const where="WHERE (?='' OR name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\')";
+    const users=db.prepare(`SELECT id,name,email,role,account_status FROM users ${where} ORDER BY created_at,id LIMIT 50 OFFSET ?`).all(q,pattern,pattern,offset);
+    const total=db.prepare(`SELECT COUNT(*) n FROM users ${where}`).get(q,pattern,pattern).n;
+    res.json({users,total,q});
 });
 router.patch('/admin/users/:id',admin,(req,res)=>{
     if(req.params.id===req.user.id)return res.status(409).json({error:'Cannot modify your own administrative access.'});

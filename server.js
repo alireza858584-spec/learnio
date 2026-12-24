@@ -58,8 +58,18 @@ app.use('/api', (req,res,next)=>{
     res.set('Cache-Control','no-store');
     if (!['GET','HEAD','OPTIONS'].includes(req.method)) {
         const origin=req.get('origin');
-        const allowed=process.env.APP_ORIGIN || `${req.protocol}://${req.get('host')}`;
-        if (req.get('sec-fetch-site')==='cross-site' || (origin && origin!==allowed)) return res.status(403).json({error:'Cross-origin request denied.'});
+        const allowed=process.env.APP_ORIGIN;
+        // VS Code port forwarding can keep the public devtunnels.ms origin, or rewrite Host to localhost
+        // while the browser still sends its own origin. Accept those, plus a matching host.
+        let originHost='';
+        let originHostWithPort='';
+        try { const parsed=new URL(origin); originHost=parsed.hostname; originHostWithPort=parsed.host; } catch { /* no origin */ }
+        const isDevTunnel=origin?.startsWith('https://') && (originHost==='devtunnels.ms' || originHost.endsWith('.devtunnels.ms'));
+        const sameHost=Boolean(originHostWithPort) && originHostWithPort===req.get('host');
+        if (req.get('sec-fetch-site')==='cross-site' || (origin && origin!==allowed && !sameHost && !isDevTunnel)) {
+            console.warn('Origin blocked:', JSON.stringify({origin, allowed, host:req.get('host'), proto:req.protocol, secFetchSite:req.get('sec-fetch-site')}));
+            return res.status(403).json({error:'Cross-origin request denied.'});
+        }
     }
     next();
 });
