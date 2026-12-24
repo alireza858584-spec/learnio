@@ -40,10 +40,10 @@ Railway پروژه را از `Dockerfile` می‌سازد و سایت را در 
 
 ## ۵. ساخت حساب مدیر
 
-بعد از اولین deploy، در ترمینال Railway یا با `railway run`:
+بعد از اولین deploy، اول در خود سایت یک حساب بسازید. سپس در ترمینال سرویس (Railway → سرویس → سه‌نقطه → Command / Shell) اجرا کنید:
 
 ```bash
-npm run admin:bootstrap
+npm run admin:bootstrap -- ایمیل_حساب_شما
 ```
 
 یا حساب‌های دمو `data/learnio.db` قدیمی خود را به Volume منتقل کنید.
