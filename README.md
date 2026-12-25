@@ -9,7 +9,7 @@ Learnio is a web-based programming learning platform. This repository contains t
 - Five seeded courses: Python Fundamentals, Python Next Steps, JavaScript Fundamentals, Java Fundamentals and SQL Fundamentals
 - Student dashboard with persisted course and exercise progress
 - Python function exercises with saved drafts and automated grading
-- JavaScript, SQL and Java code exercises with saved drafts and automated grading (JavaScript and SQL run in short-lived child processes; Java needs a local JDK)
+- JavaScript, SQL and Java code exercises with saved drafts and automated grading (JavaScript and SQL run in short-lived child processes; Java compiles and runs with the JDK, which is installed in the Docker image)
 - Persian translations for all built-in lessons and courses, with an English/فارسی toggle and RTL lesson view
 - XP rewards shop: spend XP on profile titles and site themes
 - Game-style level map for course lessons
@@ -137,7 +137,6 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the current architecture and implemen
 
 The following capabilities are part of the intended Learnio product but are not fully implemented or verified:
 
-- Code execution and grading for JavaScript, Java and SQL. These three courses currently use graded multiple-choice and predict-output questions; the Python-only Docker sandbox does not execute them.
 - find-error and complete-code exercise types.
 - Persian RTL interface. The current UI is English and left-to-right.
 - Real email delivery, account deletion and data export. Password reset and email verification links exist but need an operator-configured HTTPS mail webhook.

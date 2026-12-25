@@ -128,9 +128,56 @@ async function runJavaScriptBatch(options) {
     return normalizeResults(payload, tests.length, startedAt);
 }
 
+function stripSqlComments(sql) {
+    // Remove -- line comments and /* block */ comments that sit outside
+    // quoted strings, so the read-only check sees the real statement.
+    const source = String(sql);
+    let out = '';
+    let i = 0;
+    while (i < source.length) {
+        const ch = source[i];
+        if (ch === "'" || ch === '"') {
+            const quote = ch;
+            out += ch;
+            i++;
+            while (i < source.length) {
+                out += source[i];
+                if (source[i] === quote) {
+                    if (source[i + 1] === quote) {
+                        out += source[i + 1];
+                        i += 2;
+                        continue;
+                    }
+                    i++;
+                    break;
+                }
+                i++;
+            }
+            continue;
+        }
+        if (ch === '-' && source[i + 1] === '-') {
+            while (i < source.length && source[i] !== '\n') i++;
+            continue;
+        }
+        if (ch === '/' && source[i + 1] === '*') {
+            const end = source.indexOf('*/', i + 2);
+            i = end < 0 ? source.length : end + 2;
+            out += ' ';
+            continue;
+        }
+        out += ch;
+        i++;
+    }
+    return out;
+}
+
+function normalizeSqlQuery(sql) {
+    return stripSqlComments(sql).replace(/[\s;]+$/, '').trim();
+}
+
 async function runSqlBatch(options) {
     const { code, testCases, timeLimitMs } = validateCommon(options);
-    const query = code.trim().replace(/;+\s*$/, '');
+    const query = normalizeSqlQuery(code);
     if (!/^(select|with)\b/i.test(query)) {
         throw Object.assign(new Error('Only read-only SELECT queries are allowed.'), { status: 400 });
     }
@@ -205,4 +252,4 @@ async function runCodeBatch(options) {
     return runJavaBatch(options);
 }
 
-module.exports = { runCodeBatch, runJavaScriptBatch, runSqlBatch, runJavaBatch, SUPPORTED };
+module.exports = { runCodeBatch, runJavaScriptBatch, runSqlBatch, runJavaBatch, normalizeSqlQuery, SUPPORTED };
