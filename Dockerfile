@@ -1,8 +1,6 @@
 FROM node:22-alpine
 # Build tools for native modules (better-sqlite3) and JDK for Java exercises
 RUN apk add --no-cache python3 make g++ openjdk21-jdk
-# Keep Java exercises small and fast inside the container
-ENV JAVA_TOOL_OPTIONS="-Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
 WORKDIR /app
 # Install dependencies
 COPY package*.json ./

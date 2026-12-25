@@ -12,6 +12,9 @@ const MAX_TEST_CASES = 25;
 const JS_MARKER = '__LEARNIO_JS_RESULT__';
 const SQL_MARKER = '__LEARNIO_SQL_RESULT__';
 const SUPPORTED = ['python', 'javascript', 'java', 'sql'];
+// Keep Java exercises small and fast inside the server container.
+const JAVA_FLAGS = ['-Xmx256m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1'];
+const JAVAC_FLAGS = JAVA_FLAGS.map(flag => '-J' + flag);
 
 function validateCommon(options) {
     if (!options || typeof options !== 'object') throw new TypeError('Runner options are required.');
@@ -210,7 +213,7 @@ async function runJavaBatch(options) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'learnio-java-'));
     try {
         fs.writeFileSync(path.join(dir, 'Main.java'), code, 'utf8');
-        const compile = spawnSync('javac', ['-encoding', 'UTF-8', 'Main.java'], { cwd: dir, windowsHide: true, timeout: 20000, encoding: 'utf8' });
+        const compile = spawnSync('javac', [...JAVAC_FLAGS, '-encoding', 'UTF-8', 'Main.java'], { cwd: dir, windowsHide: true, timeout: 20000, encoding: 'utf8' });
         if (compile.status !== 0) {
             const message = String(compile.stderr || compile.stdout || 'Compilation failed.').slice(0, 2000);
             return {
@@ -221,7 +224,7 @@ async function runJavaBatch(options) {
         const results = [];
         for (const testCase of testCases) {
             const args = Array.isArray(testCase.args) ? testCase.args.map(String) : [];
-            const run = spawnSync('java', ['-cp', dir, 'Main', ...args], { cwd: dir, windowsHide: true, timeout: timeLimitMs, encoding: 'utf8', maxBuffer: 1024 * 1024 });
+            const run = spawnSync('java', [...JAVA_FLAGS, '-cp', dir, 'Main', ...args], { cwd: dir, windowsHide: true, timeout: timeLimitMs, encoding: 'utf8', maxBuffer: 1024 * 1024 });
             if (run.error && run.error.code === 'ETIMEDOUT') {
                 results.push({ success: false, timedOut: true, result: null, stdout: '', stderr: 'Execution time limit exceeded.', executionMs: 0 });
                 continue;
